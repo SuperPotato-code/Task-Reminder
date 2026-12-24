@@ -1,9 +1,6 @@
-build-log.txt
-Task Reminder/
 node_modules/
-dist/
-_tools/
-target/
-dev-data/
+src-tauri/target/
+src-tauri/gen/
 Task-Reminder-data*.json
 Task-Reminder-settings*.json
+Task-Reminder-backups/

@@ -1,0 +1,101 @@
+# Builds and tests the program on Windows. It publishes only when you press the button:
+#   Actions tab → Release → Run workflow
+# To release a newer version later: raise "version" in package.json first.
+name: Release
+on:
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tests of the file and update code
+        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+      - name: Build the program and its installer
+        run: npm run build
+      - name: Install it, use it, uninstall it
+        run: node tests/windows-smoke.mjs
+        timeout-minutes: 10
+      - name: Name the files for the release
+        shell: bash
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          mkdir out
+          cp "src-tauri/target/release/Task-Reminder.exe" out/Task-Reminder.exe
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "out/Task-Reminder-Setup-$VERSION.exe"
+          ls -l out
+      - uses: actions/upload-artifact@v6
+        with:
+          name: program
+          path: out/
+
+  version-1:
+    name: Build version 1.0 (as first uploaded)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: fbbb966cb17eb22255c5282695cd60c8a2f133a7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - run: npm install --no-audit --no-fund
+        working-directory: _source
+      - run: npm run dist
+        working-directory: _source
+      - uses: actions/upload-artifact@v6
+        with:
+          name: version-1
+          path: _source/dist/Task-Reminder.exe
+
+  publish:
+    name: Publish
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: [build, version-1]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: program
+          path: program
+      - uses: actions/download-artifact@v7
+        with:
+          name: version-1
+          path: one
+      - name: Version 1.0, once
+        run: |
+          if ! gh release view v1.0.0 >/dev/null 2>&1; then
+            mv one/Task-Reminder.exe one/Task-Reminder-1.0.0.exe
+            gh release create v1.0.0 one/Task-Reminder-1.0.0.exe \
+              --target fbbb966cb17eb22255c5282695cd60c8a2f133a7 --title "Task Reminder 1.0" --latest=false \
+              --notes "The app as first uploaded. One file: put Task-Reminder.exe in a folder and open it."
+          fi
+      - name: The current version
+        run: |
+          VERSION="$(jq -r .version package.json)"
+          if gh release view "v$VERSION" >/dev/null 2>&1; then
+            echo "::error::v$VERSION is already released. Raise the version in package.json first."
+            exit 1
+          fi
+          gh release create "v$VERSION" "program/Task-Reminder-Setup-$VERSION.exe" program/Task-Reminder.exe \
+            --target "$GITHUB_SHA" --title "Task Reminder $VERSION" --latest --generate-notes \
+            --notes "To install, download Task-Reminder-Setup-$VERSION.exe. Already have 2.0 or newer? Use Settings → Check for updates."

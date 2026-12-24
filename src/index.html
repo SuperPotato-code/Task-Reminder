@@ -324,6 +324,61 @@ html[dir=rtl] .cal-cell.weekend{box-shadow:inset -4px 0 0 var(--wk)}
 .about{color:var(--muted);font-size:12.5px}
 [hidden]{display:none!important}
 
+/* do not disturb */
+.head-btns{display:flex;gap:8px;align-items:center}
+.dnd-chip{background:var(--warn-bg);color:var(--warn);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
+dialog h3.big{font-size:18px;letter-spacing:0!important;text-transform:none;color:var(--text);font-weight:800;border-top:1px solid var(--line)}
+.dnd-status{font-weight:600}
+.num{width:76px!important}
+.range{display:flex;gap:8px;align-items:center;font-size:15px;font-variant-numeric:tabular-nums}
+.range .x{margin-inline-start:auto;background:transparent;border:0;color:var(--muted);width:28px;height:28px;border-radius:8px}
+.sub-h{font-size:14px;font-weight:700;margin-top:4px}
+.ranges{display:grid;gap:4px}
+.rem-add input[type=time]{width:auto}
+
+/* task updates */
+.upd-btn{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 10px;font-size:12.5px;font-weight:600}
+.upd-btn:hover{border-color:var(--muted)}
+.updates{margin-top:6px;font-size:13px;color:var(--muted);border-inline-start:2px solid var(--line);padding-inline-start:8px;display:grid;gap:3px}
+.updates b{color:var(--text);font-weight:600;overflow-wrap:anywhere}
+.updates summary{cursor:pointer}
+
+/* calendar: all months */
+.cal-bar .seg button{padding:7px 14px}
+.yr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:10px;margin-bottom:14px}
+.yr-month{padding:8px}
+.yr-name{display:block;width:100%;background:none;border:0;font-weight:700;padding:2px 0 6px}
+.yr-days{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.yr-dow{font-size:10.5px;color:var(--muted);font-weight:700;padding:1px 0}
+.yr-dow.wk,.yr-day.wk{color:var(--wk);background:color-mix(in srgb,var(--wk) 17%,transparent)}
+.yr-dow.wk{border-radius:5px}
+.yr-day{border:0;background:transparent;border-radius:6px;padding:1px 0 0;height:32px;font-size:12.5px;display:flex;flex-direction:column;align-items:center}
+.yr-day:hover{outline:1px solid var(--muted)}
+.yr-day.wk{font-weight:700}
+.yr-day.coloured{box-shadow:inset 0 0 0 2px var(--oc)}
+.yr-day.today{outline:2px solid var(--accent)}
+.yr-day.sel{outline:2px solid var(--text)}
+.yr-dots{display:flex;gap:2px;height:6px;margin-top:1px}
+.yr-dots i,.legend i.dt{width:6px;height:6px;border-radius:50%;border:0;display:inline-block}
+i.dt-t{background:var(--warn)} i.dt-n{background:var(--accent)} i.dt-h{background:#e5484d} i.dt-r{background:#30a46c}
+
+/* "Scale to fit": use the whole of a wide window */
+body.fit .wrap,body.fit .wrap.wide{max-width:1680px}
+@media (min-width:900px){
+  body.fit #panelTasks:not([hidden]),body.fit #panelNotes:not([hidden]){display:grid;grid-template-columns:minmax(340px,410px) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:20px;align-items:start}
+  body.fit #addForm,body.fit #noteForm{grid-column:1;grid-row:1 / span 3;position:sticky;top:12px}
+  body.fit #tasksFilter{grid-column:2;grid-row:1}
+  body.fit #lists{grid-column:2;grid-row:2 / span 2}
+  body.fit #nSearch{grid-column:2;grid-row:1}
+  body.fit #notesFilter{grid-column:2;grid-row:2}
+  body.fit #noteLists{grid-column:2;grid-row:3}
+  body.fit .list{grid-template-columns:repeat(auto-fit,minmax(390px,1fr));align-items:start}
+  body.fit #calRoot.month{display:grid;grid-template-columns:minmax(0,1fr) 330px;column-gap:16px;align-items:start}
+  body.fit #calRoot.month>.cal-bar,body.fit #calRoot.month>.legend{grid-column:1 / -1}
+  body.fit #calRoot.month>.cal-grid{grid-column:1}
+  body.fit #calRoot.month>.cal-detail{grid-column:2}
+}
+
 /* Arabic: letters must stay joined (no letter-spacing), right-to-left arrows, a slightly roomier line */
 html[lang=ar] *{letter-spacing:0!important}
 html[lang=ar] body{line-height:1.6}
@@ -340,7 +395,10 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
       <h1>Task Reminder</h1>
       <p class="sub" id="summary">&nbsp;</p>
     </div>
-    <button class="icon-btn" id="btnSettings" title="Settings" aria-label="Settings">⚙</button>
+    <div class="head-btns">
+      <button class="dnd-chip" id="dndChip" hidden></button>
+      <button class="icon-btn" id="btnSettings" title="Settings" aria-label="Settings">⚙</button>
+    </div>
   </header>
 
   <div id="banners"></div>
@@ -419,7 +477,6 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
 
   <footer>
     <span id="saveInfo"></span>
-    <span id="backupInfo"></span>
   </footer>
 </div>
 
@@ -445,6 +502,35 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
     <div class="dlg-foot">
       <button type="button" class="ghost" id="eCancel">Cancel</button>
       <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Update a task: a note and / or a new date -->
+<dialog id="updDlg">
+  <form method="dialog" id="updForm">
+    <h2>Update task</h2>
+    <p class="hint" id="uTask" dir="auto"></p>
+    <label class="field"><span>Note — what happened?</span><textarea id="uNote" dir="auto" maxlength="1000" placeholder="e.g. Boss said to postpone this until a day later"></textarea></label>
+    <div class="field"><span>Deadline</span>
+      <div class="btn-row">
+        <button type="button" class="chip" data-add="1">+1 day</button>
+        <button type="button" class="chip" data-add="3">+3 days</button>
+        <button type="button" class="chip" data-add="7">+1 week</button>
+        <button type="button" class="chip" id="uKeep">Keep as it was</button>
+      </div>
+      <div class="due-custom">
+        <div class="datefield">
+          <input type="text" id="uDate" dir="ltr" placeholder="Date  (DD/MM/YYYY)" aria-label="Deadline date">
+          <button type="button" class="cal-btn" id="uDateBtn" aria-label="Pick a date" title="Pick a date">📅</button>
+        </div>
+        <label class="timefield">Time <input type="time" step="1" id="uTime"></label>
+      </div>
+    </div>
+    <p class="hint" id="uPreview"></p>
+    <div class="dlg-foot">
+      <button type="button" class="ghost" id="uCancel">Cancel</button>
+      <button type="submit" class="primary">Save update</button>
     </div>
   </form>
 </dialog>
@@ -491,6 +577,30 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
     <div class="field"><label for="sLang">Language · اللغة</label>
       <select id="sLang"><option value="en">English</option><option value="ar">العربية</option></select></div>
 
+    <h3 class="big">Do not disturb</h3>
+    <p class="hint dnd-status" id="dndStatus" role="status"></p>
+    <label class="inline"><input type="checkbox" id="dndSwitch"> Do not disturb is on</label>
+    <p class="hint">While it is on there are no pop-ups and no sounds. You get the reminders when it ends.</p>
+    <div class="field"><span>Turn on for a while</span>
+      <div class="rem-add">
+        <input type="number" id="dndH" class="num" min="0" max="72" value="1" aria-label="Hours"> <span class="hint">hours</span>
+        <input type="number" id="dndM" class="num" min="0" max="59" value="0" aria-label="Minutes"> <span class="hint">minutes</span>
+        <button type="button" class="ghost" id="dndStart">Start</button>
+      </div>
+    </div>
+    <div class="sub-h">Turn on automatically every day during these hours</div>
+    <div class="ranges" id="quietList"></div>
+    <div class="rem-add">
+      <span class="hint">From</span> <input type="time" id="quietFrom" aria-label="From"> <span class="hint">to</span> <input type="time" id="quietTo" aria-label="To">
+      <button type="button" class="ghost" id="quietAdd">Add hours</button>
+    </div>
+    <div class="sub-h">Always off every day during these hours</div>
+    <div class="ranges" id="allowList"></div>
+    <div class="rem-add">
+      <span class="hint">From</span> <input type="time" id="allowFrom" aria-label="From"> <span class="hint">to</span> <input type="time" id="allowTo" aria-label="To">
+      <button type="button" class="ghost" id="allowAdd">Add hours</button>
+    </div>
+
     <h3>Deadlines</h3>
     <div class="field"><label for="sDefTime">Default deadline time — used when you pick a day but no time (HH:MM:SS)</label>
       <input type="time" step="1" id="sDefTime"></div>
@@ -531,29 +641,34 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
     </div>
     <label class="vol">Volume <input type="range" id="sVolume" min="5" max="100" step="5" aria-label="Volume"><span id="volVal"></span></label>
 
-    <div id="desktopSec" hidden>
-      <h3>Desktop app</h3>
-      <div class="checks">
-        <label><input type="checkbox" id="sLogin"> Start automatically when I sign in to Windows (hidden in the tray)</label>
-        <label><input type="checkbox" id="sTray"> Closing or minimizing the window keeps the app running in the tray</label>
-      </div>
+    <h3>Window</h3>
+    <div class="checks">
+      <label><input type="checkbox" id="sFit"> Scale to fit the window (uses the whole of a wide screen)</label>
+      <label><input type="checkbox" id="sLogin"> Start automatically when I sign in to Windows (hidden in the tray)</label>
+      <label><input type="checkbox" id="sTray"> Closing or minimizing the window keeps the app running in the tray</label>
     </div>
 
     <h3>Desktop notifications</h3>
-    <p class="hint" id="notifStatus"></p>
-    <div class="btn-row"><button type="button" class="ghost" id="btnNotif">Turn on notifications</button>
-      <button type="button" class="ghost" id="btnTestNotif" hidden>Send a test notification</button></div>
+    <p class="hint">Reminders appear as normal Windows notifications, even while the window is hidden in the tray.</p>
+    <div class="btn-row"><button type="button" class="ghost" id="btnTestNotif">Send a test notification</button></div>
 
-    <h3>Backup</h3>
-    <p class="hint" id="backupIntro">Tasks are saved on this PC automatically and don’t need internet. A backup file adds a second safety net
-      in case the browser’s data is ever cleared.</p>
-    <p class="hint" id="backupStatus"></p>
+    <h3>Import and export</h3>
+    <p class="hint">Your two files sit next to the program. Copy them with the .exe to carry on somewhere else.</p>
+    <p class="hint" id="dataFileLine"></p>
+    <p class="hint" id="settingsFileLine"></p>
     <div class="btn-row">
-      <button type="button" class="ghost" id="btnLink">Auto-save to a file…</button>
-      <button type="button" class="ghost" id="btnExport">Export now</button>
-      <button type="button" class="ghost" id="btnImport">Import…</button>
+      <button type="button" class="ghost" id="btnExportAll">Export everything</button>
+      <button type="button" class="ghost" id="btnExportData">Export data only</button>
+      <button type="button" class="ghost" id="btnExportSettings">Export settings only</button>
+    </div>
+    <div class="btn-row">
+      <button type="button" class="ghost" id="btnImport">Import a file…</button>
       <input type="file" id="importFile" accept=".json,application/json" hidden>
     </div>
+
+    <h3>Updates</h3>
+    <p class="hint" id="updateStatus" role="status"></p>
+    <div class="btn-row"><button type="button" class="ghost" id="btnUpdate">Check for updates</button></div>
 
     <div class="dlg-foot"><button type="submit" class="primary">Done</button></div>
   </form>
@@ -561,22 +676,30 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
 
 <div id="toast" popover="manual" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
+<script src="bridge.js"></script>
 <script>
-(() => {
+(async () => {
 'use strict';
 
 /* ───────────────────────── constants & helpers ───────────────────────── */
 const KEY = 'taskReminder.v1', KEY_BAK = KEY + '.bak';
 const SEC = 1000, MIN = 60000, HOUR = 3600000, DAY = 86400000;
 const PRESET_BEFORE = [[259200, '3 days before'], [86400, '1 day before'], [3600, '1 hour before'], [0, 'At the deadline']];
-const DEFAULTS = { defaultTime: '17:00:00', offsets: [86400, 0], customOffsets: [], repeatSec: 14400, soundMode: 'chime', soundVolume: 0.8, soundName: '', lang: 'en' };
+const DEFAULTS = { defaultTime: '17:00:00', offsets: [86400, 0], customOffsets: [], repeatSec: 14400, soundMode: 'chime', soundVolume: 0.8, soundName: '', lang: 'en',
+  closeToTray: true, openAtLogin: false, scaleToFit: false, calView: 'month', customSound: null, dnd: null };
+const isHM = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const cleanRanges = a => (Array.isArray(a) ? a : []).filter(r => r && isHM(r.from) && isHM(r.to) && r.from !== r.to).map(r => ({ from: r.from, to: r.to })).slice(0, 12);
+function cleanDnd(d) {
+  d = d || {}; const m = d.manual || {};
+  return { manual: { on: !!m.on, until: Number(m.until) || 0 }, skipUntil: Number(d.skipUntil) || 0, quiet: cleanRanges(d.quiet), allow: cleanRanges(d.allow) };
+}
 const APP_NAME = 'Task Reminder';
 const PALETTE = [['#e5484d', 'Red'], ['#f76b15', 'Orange'], ['#e5a50a', 'Yellow'], ['#30a46c', 'Green'], ['#12a594', 'Teal'],
                  ['#3e63dd', 'Blue'], ['#8e4ec6', 'Purple'], ['#d6409f', 'Pink'], ['#7d8590', 'Gray']];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const cleanColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c.toLowerCase() : null;
-const desktop = window.desktop || null;       // present only inside the desktop app (tray / own window)
+const desktop = await window.boot();          // the shell: files, tray, notifications, updates (see bridge.js)
 
 /* ───────────────────────── language: English / العربية ─────────────────────────
    The choice is saved in state.settings.lang, so it lives in the same file as your tasks and notes.
@@ -603,6 +726,69 @@ const AR_DAYS = AR_UNIT.d;
 const wordOf = w => w === 'task' ? 'المهام' : 'الملاحظات';
 
 const AR = {
+  'Data file:': 'ملف البيانات:',
+  'Settings file:': 'ملف الإعدادات:',
+  'Task due': 'مهمة مستحقة',
+  'Do not disturb': 'عدم الإزعاج',
+  'Do not disturb is on': 'عدم الإزعاج مفعّل',
+  'While it is on there are no pop-ups and no sounds. You get the reminders when it ends.': 'أثناء تفعيله لا تظهر إشعارات ولا تصدر أصوات، وتصلك التذكيرات عند انتهائه.',
+  'Turn on for a while': 'التفعيل لمدة محددة',
+  'hours': 'ساعات',
+  'minutes': 'دقائق',
+  'Hours': 'ساعات',
+  'Minutes': 'دقائق',
+  'Start': 'ابدأ',
+  'Turn on automatically every day during these hours': 'تفعيل تلقائي يوميًا خلال هذه الساعات',
+  'Always off every day during these hours': 'متوقف دائمًا يوميًا خلال هذه الساعات',
+  'From': 'من',
+  'to': 'إلى',
+  'To': 'إلى',
+  'Add hours': 'إضافة ساعات',
+  'Off': 'متوقف',
+  'On until you turn it off': 'مفعّل إلى أن توقفه',
+  'Off (always-off hours)': 'متوقف (ساعات الإيقاف الدائم)',
+  'Choose both a start and an end time': 'اختر وقت البداية والنهاية',
+  'The start and end can’t be the same time': 'لا يمكن أن يتطابق وقت البداية والنهاية',
+  'Choose how long, up to 72 hours': 'اختر المدة، بحد أقصى 72 ساعة',
+  'Window': 'النافذة',
+  'Scale to fit the window (uses the whole of a wide screen)': 'ملاءمة حجم النافذة (استخدام كامل الشاشة العريضة)',
+  'Reminders appear as normal Windows notifications, even while the window is hidden in the tray.': 'تظهر التذكيرات كإشعارات ويندوز عادية حتى أثناء إخفاء النافذة في منطقة الأيقونات.',
+  'Import and export': 'الاستيراد والتصدير',
+  'Your two files sit next to the program. Copy them with the .exe to carry on somewhere else.': 'ملفاك موجودان بجانب البرنامج. انسخهما مع ملف البرنامج للمتابعة في مكان آخر.',
+  'Export everything': 'تصدير الكل',
+  'Export data only': 'تصدير البيانات فقط',
+  'Export settings only': 'تصدير الإعدادات فقط',
+  'Import a file…': 'استيراد ملف…',
+  'Exported': 'تم التصدير',
+  'Imported': 'تم الاستيراد',
+  'Could not write that file': 'تعذّرت كتابة الملف',
+  'Replace your settings with the ones in this file?': 'استبدال إعداداتك بالإعدادات الموجودة في هذا الملف؟',
+  '＋ Update': '＋ تحديث',
+  'Update task': 'تحديث المهمة',
+  'Note — what happened?': 'ملاحظة — ماذا حدث؟',
+  'e.g. Boss said to postpone this until a day later': 'مثال: طلب المدير تأجيلها يومًا واحدًا',
+  '+1 day': '+ يوم',
+  '+3 days': '+ 3 أيام',
+  '+1 week': '+ أسبوع',
+  'Keep as it was': 'كما كان',
+  'Save update': 'حفظ التحديث',
+  'Task updated': 'تم تحديث المهمة',
+  'Write a note or change the deadline': 'اكتب ملاحظة أو غيّر الموعد',
+  'Deadline removed': 'أُزيل الموعد',
+  'The deadline will be removed': 'سيُزال الموعد النهائي',
+  'Months': 'الأشهر',
+  'Calendar view': 'طريقة عرض التقويم',
+  'Previous year': 'السنة السابقة',
+  'Next year': 'السنة التالية',
+  'Updates': 'التحديثات',
+  'Check for updates': 'البحث عن تحديثات',
+  'Checking…': 'جارٍ البحث…',
+  'Download and restart': 'تنزيل وإعادة التشغيل',
+  'Please wait…': 'يرجى الانتظار…',
+  'Try again': 'إعادة المحاولة',
+  'Couldn’t check for updates. Check your internet connection and try again.': 'تعذّر البحث عن تحديثات. تحقق من اتصال الإنترنت ثم حاول مرة أخرى.',
+  'The update didn’t finish. Your current version and files are unchanged.': 'لم يكتمل التحديث. إصدارك الحالي وملفاتك لم تتغير.',
+  'A damaged file was set aside and the automatic safety copy was used.': 'تم عزل ملف تالف واستخدام النسخة الاحتياطية التلقائية.',
   // ── page ──
   'Task Reminder': 'مذكّر المهام', 'Settings': 'الإعدادات', 'Panels': 'اللوحات',
   'Tasks': 'المهام', 'Notes': 'الملاحظات', 'Calendar': 'التقويم',
@@ -702,6 +888,25 @@ const AR = {
   'Test notification sent — look near the clock (bottom right of the screen)': 'تم إرسال إشعار تجريبي — انظر قرب الساعة (أسفل الشاشة)', 'Tomorrow': 'غدًا', 'this reminder time': 'وقت التذكير هذا', 'Remove this reminder time': 'إزالة وقت التذكير هذا',
 };
 const AR_PAT = [
+  [/^Version (\S+)$/, v => `الإصدار ${v}`],
+  [/^You have the latest version \((\S+)\)\.$/, v => `لديك أحدث إصدار (${v}).`],
+  [/^Version (\S+) is available\. Updating is optional\.$/, v => `الإصدار ${v} متاح. التحديث اختياري.`],
+  [/^Downloading version (\S+)…$/, v => `جارٍ تنزيل الإصدار ${v}…`],
+  [/^On until (.+)$/, x => `مفعّل حتى ${x}`],
+  [/^Off\. Turns on at (.+)$/, x => `متوقف. يبدأ في ${x}`],
+  [/^Off until (.+) \(always-off hours\), then on$/, x => `متوقف حتى ${x} (ساعات الإيقاف الدائم) ثم يبدأ`],
+  [/^Do not disturb until (.+)$/, x => `عدم الإزعاج حتى ${x}`],
+  [/^Those hours overlap your always-off hours \((.+)\)$/, x => `تتداخل هذه الساعات مع ساعات الإيقاف الدائم (${x})`],
+  [/^Those hours overlap your automatic hours \((.+)\)$/, x => `تتداخل هذه الساعات مع ساعات التفعيل التلقائي (${x})`],
+  [/^Replace your tasks, notes and settings with the ones in this file\? \(tasks: (\d+), notes: (\d+)\)$/, (a, b) => `استبدال المهام والملاحظات والإعدادات بما في هذا الملف؟ (المهام: ${a}، الملاحظات: ${b})`],
+  [/^Replace your tasks and notes with the ones in this file\? \(tasks: (\d+), notes: (\d+)\)$/, (a, b) => `استبدال المهام والملاحظات بما في هذا الملف؟ (المهام: ${a}، الملاحظات: ${b})`],
+  [/^Deadline moved: (.+) → (.+)$/, (a, b) => `تغيّر الموعد: ${a} ← ${b}`],
+  [/^Deadline set: (.+)$/, x => `حُدّد الموعد: ${x}`],
+  [/^Deadline stays (.+)$/, x => `يبقى الموعد ${x}`],
+  [/^New deadline: (.+)$/, x => `الموعد الجديد: ${x}`],
+  [/^Earlier updates \((\d+)\)$/, n => `تحديثات سابقة (${n})`],
+  [/^The program’s folder cannot be written to, so your files are here instead: (.+)$/, x => `لا يمكن الكتابة في مجلد البرنامج، لذلك حُفظت ملفاتك هنا: ${x}`],
+  [/^The data file \((.+)\) could not be read, so nothing is written to it\.$/, x => `تعذّرت قراءة ملف البيانات (${x})، لذلك لن يُكتب فيه شيء.`],
   [/^⏰ (\d+) tasks need attention$/, n => `⏰ ${n} من المهام تحتاج إلى انتباه`],
   [/^(\d+) need attention$/, n => `${n} تحتاج إلى انتباه`],
   [/^Snoozed until (.+)$/, d => `تم التأجيل حتى ${d}`],
@@ -801,7 +1006,6 @@ function applyLang() {                         // call after state.settings.lang
   LANG = state.settings.lang === 'ar' ? 'ar' : 'en';
   const de = document.documentElement; de.lang = LANG; de.dir = isAR() ? 'rtl' : 'ltr';
   trTree(document.body);
-  if (desktop && desktop.setLang) { try { desktop.setLang(LANG); } catch (e) {} }
 }
 
 
@@ -963,8 +1167,7 @@ function hijriText(ymd) {
 }
 
 /* ───────────────────────── state & storage ───────────────────────── */
-let storageOk = true, recovered = false, lastSaved = 0, diskOk = true, dataPath = '';
-try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); } catch (e) { storageOk = false; }
+let recovered = !!desktop.restored, lastSaved = 0, diskOk = true, settingsSent = '';
 
 const cleanOffsets = a => [...new Set((Array.isArray(a) ? a : []).map(Number).filter(n => Number.isFinite(n) && Math.abs(n) <= 31536000).map(Math.round))].sort((x, y) => y - x);
 // Tags: short labels on tasks and notes. Matched ignoring case; the first spelling seen anywhere is the one shown everywhere.
@@ -1008,9 +1211,18 @@ function parseState(raw) {
     if (!['chime', 'beep', 'custom', 'off'].includes(S.soundMode)) S.soundMode = 'chime';
     S.soundVolume = Math.min(1, Math.max(0.05, Number(S.soundVolume) || 0.8)); S.soundName = String(S.soundName || '');
     S.lang = S.lang === 'ar' ? 'ar' : 'en';
+    S.closeToTray = S.closeToTray !== false; S.openAtLogin = !!S.openAtLogin; S.scaleToFit = !!S.scaleToFit;
+    S.calView = S.calView === 'months' ? 'months' : 'month';
+    const snd = S.customSound;
+    S.customSound = snd && typeof snd.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(snd.data) ? { name: String(snd.name || 'sound.mp3'), type: /^audio\//.test(snd.type) ? snd.type : 'audio/mpeg', data: snd.data } : null;
+    S.dnd = cleanDnd(S.dnd);
+    s.held = (Array.isArray(s.held) ? s.held : []).filter(x => typeof x === 'string');
     s.tasks = s.tasks.filter(t => t && t.id && typeof t.title === 'string').map(t => {
       const o = Object.assign({ notes: '', due: null, done: false, doneAt: 0, ack: [], notified: {}, snoozeUntil: 0, lastNag: 0, created: Date.now() }, t);
-      o.color = cleanColor(o.color); return o;
+      o.color = cleanColor(o.color);
+      o.updates = (Array.isArray(o.updates) ? o.updates : []).filter(u => u && Number.isFinite(u.at)).map(u => ({
+        id: String(u.id || uid()), at: u.at, note: String(u.note || '').slice(0, 1000), moved: !!u.moved, from: Number(u.from) || null, to: Number(u.to) || null }));
+      return o;
     });
     s.notes = (Array.isArray(s.notes) ? s.notes : []).filter(n => n && n.id && typeof n.body === 'string').map(n => {
       const o = Object.assign({ title: '', pinned: false, date: '', created: Date.now(), updated: Date.now() }, n);
@@ -1033,62 +1245,40 @@ function parseState(raw) {
   return null;
 }
 function freshState() { return parseState(JSON.stringify({ v: 2, tasks: [], notes: [], settings: {}, savedAt: 0 })); }
+/* Two files next to the program. A 1.0 data file still has the settings inside; they move to their own file on first start. */
 function loadState() {
-  const cands = [];
-  const add = (raw, tag) => { const s = raw && parseState(raw); if (s) cands.push({ s, tag }); };
-  if (desktop) {
-    // Desktop app: the data file next to the program is the ONE source of truth (the app itself never reads browser storage),
-    // so restoring an older file, or deleting it to start fresh, does exactly what you would expect.
-    try { dataPath = desktop.dataPath(); } catch (e) {}
-    try { add(desktop.loadStateSync(), 'file'); } catch (e) {}
-    try { if (desktop.loadNote && desktop.loadNote()) recovered = true; } catch (e) {}      // the shell had to use a safety copy
-    return cands.length ? cands[0].s : null;
-  }
-  // Browser: the main copy and its safety copy in this browser's storage. The newest valid one wins.
-  if (storageOk) { try { add(localStorage.getItem(KEY), 'main'); add(localStorage.getItem(KEY_BAK), 'bak'); } catch (e) {} }
-  if (!cands.length) return null;
-  cands.sort((a, b) => (b.s.savedAt || 0) - (a.s.savedAt || 0));      // ties keep order: main, bak
-  if (cands[0].tag !== 'main') recovered = true;
-  return cands[0].s;
+  let data = null;
+  try { data = desktop.data ? JSON.parse(desktop.data) : null; } catch (e) {}
+  const settings = desktop.settings || (data && data.settings) || {};
+  return parseState(JSON.stringify(Object.assign({ v: 2, tasks: [], notes: [] }, data, { settings })));
 }
-let loaded = loadState();
-const isFirstRun = !loaded;                  // nothing stored in this browser yet
+const loaded = loadState();
+const unreadable = !!desktop.data && !loaded;          // never write over a file that could not be understood
 let state = loaded || freshState();
-let startedEmpty = !state.tasks.length && !state.notes.length;      // browser had nothing when this page opened (backup file may hold it)
 lastSaved = state.savedAt || 0;
 LANG = state.settings.lang === 'ar' ? 'ar' : 'en';
 
+// Saves happen one after another, in the order they were made.
+let writing = Promise.resolve();
+function setDisk(ok) { if (ok !== diskOk) { diskOk = ok; renderBanners(); renderFooter(); } }
+function saveSettings() {
+  const text = JSON.stringify(state.settings);
+  if (text === settingsSent) return;
+  settingsSent = text;
+  const copy = JSON.parse(text);
+  writing = writing.then(() => desktop.saveSettings(copy)).then(ok => { if (ok === false) { settingsSent = ''; setDisk(false); } }, () => { settingsSent = ''; setDisk(false); });
+}
 function save() {
   state.savedAt = Date.now(); lastSaved = state.savedAt;
-  const json = JSON.stringify(state);
-  if (desktop) {                                                            // real file next to the program, written by the desktop app
-    const was = diskOk;
-    try { diskOk = desktop.saveState(json) !== false; } catch (e) { diskOk = false; }
-    if (was !== diskOk) renderBanners();
-  } else if (storageOk) {
-    try {
-      localStorage.setItem(KEY, json);
-      localStorage.setItem(KEY_BAK, json);                                  // identical safety copy, used if the main one is ever damaged
-    } catch (e) { storageOk = false; renderBanners(); }
+  saveSettings();                                       // first, so nothing is lost while moving them out of a 1.0 file
+  if (!unreadable) {
+    const { settings, ...data } = state;
+    const text = JSON.stringify({ app: 'task-reminder', kind: 'data', format: 2, ...data });
+    writing = writing.then(() => desktop.saveData(text)).then(ok => setDisk(ok !== false), () => setDisk(false));
   }
-  scheduleBackupWrite();
   renderFooter();
   schedule();
 }
-// Keep two open copies of the app in sync.
-window.addEventListener('storage', e => {
-  if (e.key !== KEY || !e.newValue) return;
-  const s = parseState(e.newValue); if (s) { state = s; lastSaved = s.savedAt || 0; render(); }
-});
-try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
-
-// Small key/value store in IndexedDB (backup-file handle and the custom reminder sound live here).
-const idb = {
-  open() { return new Promise((res, rej) => { const r = indexedDB.open('taskReminderMeta', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
-  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
-  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
-  async del(k) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
-};
 
 /* ───────────────────────── reminder logic ───────────────────────── */
 // An offset is seconds relative to the deadline: positive = before it, 0 = at it, negative = after it (overdue).
@@ -1112,8 +1302,81 @@ function needsAttention(t, now) {
   return isOverdue(t, now) || pending(t, now).length > 0;
 }
 
+/* ───────────────────────── do not disturb ─────────────────────────
+   manual = switched on by hand (until = 0: until switched off). quiet = on every day during these hours.
+   allow = always off during these hours, whatever else is set. quiet and allow hours may not overlap. */
+const toMin = hm => { const [a, b] = hm.split(':').map(Number); return a * 60 + b; };
+const minutesOf = r => { const a = toMin(r.from), b = toMin(r.to); return a < b ? [[a, b]] : [[a, 1440], [0, b]]; };   // 22:00–07:00 runs past midnight
+const inHours = (r, min) => minutesOf(r).some(([a, b]) => min >= a && min < b);
+const rangesOverlap = (x, y) => minutesOf(x).some(([a, b]) => minutesOf(y).some(([c, d]) => a < d && c < b));
+function dndAt(t) {
+  const d = state.settings.dnd, date = new Date(t), min = date.getHours() * 60 + date.getMinutes();
+  const manual = d.manual.on && (!d.manual.until || t < d.manual.until);
+  const quiet = t >= d.skipUntil && d.quiet.some(r => inHours(r, min));
+  if (d.allow.some(r => inHours(r, min))) return { on: false, allowed: true, waiting: manual };
+  return { on: manual || quiet, manual, quiet };
+}
+// the next moment at which `test` gives another answer than now, looking two days ahead (0 = not within that time)
+function nextChange(now, test) {
+  const d = state.settings.dnd, marks = [];
+  for (const m of [d.manual.on && d.manual.until, d.skipUntil]) if (m) marks.push(m);
+  for (let day = 0; day < 3; day++) for (const r of [...d.quiet, ...d.allow]) for (const hm of [r.from, r.to]) marks.push(atTime(addDays(now, day), hm + ':00'));
+  const was = test(now);
+  return marks.filter(m => m > now).sort((a, b) => a - b).find(m => test(m) !== was) || 0;
+}
+const untilText = (t, now) => toYMD(t) === toYMD(now) ? clockText(t) : fmtDate(t);
+function dndStatus(now) {
+  const s = dndAt(now), next = nextChange(now, x => dndAt(x).on);
+  if (s.on) return next ? `On until ${untilText(next, now)}` : 'On until you turn it off';
+  if (s.allowed && s.waiting) return next ? `Off until ${untilText(next, now)} (always-off hours), then on` : 'Off (always-off hours)';
+  return next ? `Off. Turns on at ${untilText(next, now)}` : 'Off';
+}
+function renderDndChip() {
+  const now = Date.now(), on = dndAt(now).on;
+  $('dndChip').hidden = !on;
+  if (on) { const next = nextChange(now, x => dndAt(x).on); $('dndChip').textContent = '🔕 ' + tr(next ? `Do not disturb until ${untilText(next, now)}` : 'Do not disturb'); }
+}
+function renderDnd() {
+  renderDndChip();
+  if (!$('settingsDlg').open) return;
+  const now = Date.now(), d = state.settings.dnd;
+  $('dndStatus').textContent = dndStatus(now);
+  $('dndSwitch').checked = dndAt(now).on;
+  for (const [key, box] of [['quiet', $('quietList')], ['allow', $('allowList')]]) {
+    box.textContent = '';
+    d[key].forEach((r, i) => box.append(h('div', { class: 'range' }, h('span', { dir: 'ltr' }, `${r.from} – ${r.to}`),
+      h('button', { type: 'button', class: 'x', title: 'Delete', 'aria-label': 'Delete', onclick: () => { d[key].splice(i, 1); dndChanged(); } }, '✕'))));
+  }
+}
+function dndChanged() { save(); tick(); renderDnd(); }
+function setDnd(on, until = 0) {
+  const d = state.settings.dnd, now = Date.now();
+  if (on) { d.manual = { on: true, until }; d.skipUntil = 0; }
+  else {
+    d.manual = { on: false, until: 0 };
+    // switching off during automatic hours skips only the rest of this stretch
+    d.skipUntil = 0;
+    if (dndAt(now).quiet) d.skipUntil = nextChange(now, x => !!dndAt(x).quiet) || addDays(now, 1);
+  }
+  dndChanged();
+  const s = dndAt(Date.now());
+  if (on && s.allowed) toast(dndStatus(Date.now()));
+}
+function addHours(key) {
+  const from = $(key + 'From').value, to = $(key + 'To').value, d = state.settings.dnd;
+  if (!isHM(from) || !isHM(to)) { toast('Choose both a start and an end time'); return; }
+  if (from === to) { toast('The start and end can’t be the same time'); return; }
+  const other = key === 'quiet' ? 'allow' : 'quiet', clash = d[other].find(r => rangesOverlap(r, { from, to }));
+  if (clash) { toast(key === 'quiet' ? `Those hours overlap your always-off hours (${clash.from} – ${clash.to})` : `Those hours overlap your automatic hours (${clash.from} – ${clash.to})`); return; }
+  d[key] = cleanRanges([...d[key], { from, to }]);
+  $(key + 'From').value = ''; $(key + 'To').value = '';
+  dndChanged();
+}
+
 function tick() {
   const now = Date.now(), hits = new Map(); let changed = false;
+  const manual = state.settings.dnd.manual;
+  if (manual.on && manual.until && now >= manual.until) { state.settings.dnd.manual = { on: false, until: 0 }; changed = true; }
   const rep = state.settings.repeatSec;
   for (const t of state.tasks) {
     if (t.done || !t.due) continue;
@@ -1126,9 +1389,17 @@ function tick() {
     }
     if (rep > 0 && now > t.due && now - (t.lastNag || t.due) >= rep * SEC) { t.lastNag = now; hits.set(t.id, t); changed = true; }
   }
+  if (dndAt(now).on) {                                      // hold them back: nothing is lost
+    for (const id of hits.keys()) if (!state.held.includes(id)) { state.held.push(id); changed = true; }
+    hits.clear();
+  } else if (state.held.length) {
+    for (const id of state.held) { const t = find(id); if (t && !t.done && t.due && !(t.snoozeUntil > now)) hits.set(id, t); }
+    state.held = []; changed = true;
+  }
   if (changed) save();
   if (hits.size) announce([...hits.values()], now);
   if (!popEl && !typingInCalendar()) render();   // don't redraw underneath an open picker or while typing
+  renderDnd();
   schedule();
 }
 // Wake up exactly when the next reminder is due (at most every 30 s so countdowns stay fresh).
@@ -1143,6 +1414,7 @@ function schedule() {
     for (const off of state.settings.offsets) { const at = t.due - off * SEC; if (at > now && !t.notified[off]) next = Math.min(next, at); }
     if (rep > 0 && now > t.due) next = Math.min(next, (t.lastNag || t.due) + rep * SEC);
   }
+  const change = nextChange(now, x => dndAt(x).on); if (change) next = Math.min(next, change);
   timer = setTimeout(tick, Math.max(250, next - now + 20));
 }
 const typingInCalendar = () => tab === 'calendar' && $('calRoot').contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
@@ -1174,22 +1446,13 @@ function playReminderSound() {
   const S = state.settings; if (S.soundMode === 'off') return;
   try { ({ chime: playChime, beep: playBeep, custom: playCustom }[S.soundMode] || playChime)(S.soundVolume); } catch (e) {}
 }
-async function loadCustomSound() {
-  try {
-    const rec = await idb.get('customSound');
-    if (customSound) URL.revokeObjectURL(customSound.url);
-    customSound = rec && rec.blob ? { name: rec.name, url: URL.createObjectURL(rec.blob) } : null;
-  } catch (e) { customSound = null; }
+function loadCustomSound() {
+  const s = state.settings.customSound;
+  customSound = s ? { name: s.name, url: `data:${s.type};base64,${s.data}` } : null;
   renderSoundStatus();
 }
-function desktopNotify(title, body, tag) {
-  title = tr(title); body = tr(body);                                           // reminders follow the chosen language too
-  if (desktop) { try { desktop.notify(title, body); } catch (e) {} return; }       // desktop app shows a native Windows notification
-  if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  try {
-    const n = new Notification(title, { body, tag, requireInteraction: true });
-    n.onclick = () => { window.focus(); n.close(); };
-  } catch (e) {}
+function desktopNotify(title, body) {
+  desktop.notify(tr(title), tr(body));                                          // reminders follow the chosen language too
 }
 function announce(tasks, now) {
   playReminderSound();
@@ -1211,7 +1474,7 @@ function hideToast() { const el = $('toast'); el.classList.remove('show'); try {
 
 function addTask(title, notes, due, tags) {
   const t = { id: uid(), title: title.trim(), notes: (notes || '').trim(), created: Date.now(), due, done: false, doneAt: 0,
-    ack: [], notified: {}, snoozeUntil: 0, lastNag: 0, color: null, tags: tags || [] };
+    ack: [], notified: {}, snoozeUntil: 0, lastNag: 0, color: null, tags: tags || [], updates: [] };
   arm(t); state.tasks.push(t); save(); render(); return t;
 }
 function markDone(id) {
@@ -1528,6 +1791,7 @@ function tagInput(host) {
   api.draw(); return api;
 }
 
+const openHistory = new Set();               // which histories are unfolded (survives redraws)
 function taskRow(t, kind, now) {
   const overdue = isOverdue(t, now);
   const soon = !t.done && t.due && !overdue && t.due - now < DAY;
@@ -1550,6 +1814,15 @@ function taskRow(t, kind, now) {
     h('button', { onclick: () => snooze(t.id, Date.now() + HOUR) }, 'Snooze 1 h'),
     h('button', { onclick: () => snooze(t.id, tomorrowMorning()) }, 'Snooze to tomorrow')) : null;
 
+  if (!t.done) meta.append(h('button', { class: 'upd-btn', onclick: () => openUpdate(t.id) }, '＋ Update'));
+
+  const updateLine = u => h('div', {}, `${fmtDate(u.at)} — `, u.note ? h('b', { dir: 'auto' }, u.note) : null,
+    u.moved ? h('div', {}, u.to ? (u.from ? `Deadline moved: ${fmtDate(u.from)} → ${fmtDate(u.to)}` : `Deadline set: ${fmtDate(u.to)}`) : 'Deadline removed') : null);
+  const all = [...t.updates].reverse();
+  const history = !all.length ? null : h('div', { class: 'updates' }, updateLine(all[0]),
+    all.length > 1 ? h('details', { 'data-task': t.id, open: openHistory.has(t.id), ontoggle: e => openHistory[e.target.open ? 'add' : 'delete'](t.id) },
+      h('summary', {}, `Earlier updates (${all.length - 1})`), ...all.slice(1).map(updateLine)) : null);
+
   const tools = h('div', { class: 'tools' },
     t.done ? null : colorBtn(t.color, c => setTaskColor(t.id, c)),
     t.done ? null : h('button', { title: 'Edit', 'aria-label': 'Edit', onclick: () => openEdit(t.id) }, '✎'),
@@ -1560,7 +1833,7 @@ function taskRow(t, kind, now) {
       h('div', { class: 't-title', dir: 'auto' }, t.title),
       t.notes ? h('div', { class: 't-notes', dir: 'auto' }, t.notes) : null,
       t.tags.length ? tagRow('tasks', t.tags) : null,
-      meta, actions),
+      meta, history, actions),
     tools);
 }
 function section(title, tasks, kind, now, extraClass) {
@@ -1655,6 +1928,13 @@ function renderCalendar() {
   const tasksBy = {};
   state.tasks.forEach(t => { if (t.due && !t.done) (tasksBy[toYMD(t.due)] ||= []).push(t); });
 
+  const months = state.settings.calView === 'months';
+  root.className = months ? 'months' : 'month';
+  const setView = v => { state.settings.calView = v; save(); renderCalendar(); };
+  const viewSwitch = () => h('div', { class: 'seg', role: 'group', 'aria-label': 'Calendar view' },
+    h('button', { id: 'viewMonth', 'aria-pressed': String(!months), onclick: () => setView('month') }, 'Month'),
+    h('button', { id: 'viewMonths', 'aria-pressed': String(months), onclick: () => setView('months') }, 'Months'));
+  if (months) return renderMonths(root, tasksBy, todayS, viewSwitch());
   const years = []; for (let y = 2024; y <= 2040; y++) years.push(y);
   const move = (dm) => { cal.m += dm; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } renderCalendar(); };
   root.append(h('div', { class: 'cal-bar' },
@@ -1663,6 +1943,7 @@ function renderCalendar() {
     h('select', { 'aria-label': 'Year', id: 'calYear', onchange: e => { cal.y = +e.target.value; renderCalendar(); } }, years.map(y => h('option', { value: String(y), selected: y === cal.y }, String(y)))),
     h('button', { class: 'nav', 'aria-label': 'Next month', onclick: () => move(1) }, '›'),
     h('span', { class: 'grow' }),
+    viewSwitch(),
     h('button', { class: 'ghost', id: 'calToday', onclick: () => { const d = new Date(); cal.y = d.getFullYear(); cal.m = d.getMonth(); cal.sel = toYMD(d); renderCalendar(); } }, 'Today')));
 
   const hiddenN = edits().hidden.length;
@@ -1761,6 +2042,36 @@ function renderCalendar() {
     h('div', { class: 'about' }, 'Kuwait has no single published holiday file: the Civil Service Commission and the Cabinet announce each holiday separately. 2026 shows what was announced; later Islamic holidays are calculated and marked “Expected” until announced. Hide or add anything above to match the latest announcement.')));
 }
 
+// The whole year at a glance: day numbers, weekends tinted, a dot for whatever a day holds. A click opens that day.
+function renderMonths(root, tasksBy, todayS, viewSwitch) {
+  const year = d => { cal.y = Math.min(2040, Math.max(2024, d)); renderCalendar(); };
+  const openDay = (m, ymd) => { cal.m = m; cal.sel = ymd || toYMD(new Date(cal.y, m, 1)); state.settings.calView = 'month'; save(); renderCalendar(); };
+  root.append(h('div', { class: 'cal-bar' },
+    h('button', { class: 'nav', 'aria-label': 'Previous year', onclick: () => year(cal.y - 1) }, '‹'),
+    h('strong', { id: 'yrTitle' }, String(cal.y)),
+    h('button', { class: 'nav', 'aria-label': 'Next year', onclick: () => year(cal.y + 1) }, '›'),
+    h('span', { class: 'grow' }), viewSwitch,
+    h('button', { class: 'ghost', id: 'calToday', onclick: () => { const d = new Date(); cal.m = d.getMonth(); cal.sel = toYMD(d); year(d.getFullYear()); } }, 'Today')));
+  root.append(h('div', { class: 'legend' },
+    h('span', {}, h('i', { style: 'background:color-mix(in srgb,var(--wk) 30%,var(--card));border-color:var(--wk)' }), 'Weekend (Fri–Sat)'),
+    h('span', {}, h('i', { class: 'dt dt-t' }), 'Task due'), h('span', {}, h('i', { class: 'dt dt-n' }), 'Note'),
+    h('span', {}, h('i', { class: 'dt dt-h' }), 'National'), h('span', {}, h('i', { class: 'dt dt-r' }), 'Religious')));
+  root.append(h('div', { class: 'yr-grid' }, [...Array(12).keys()].map(m => h('div', { class: 'card yr-month' },
+    h('button', { class: 'yr-name', onclick: () => openDay(m) }, monthName(m)),
+    h('div', { class: 'yr-days' },
+      dowShort().map((n, i) => h('span', { class: 'yr-dow' + (i >= 5 ? ' wk' : '') }, n)),
+      monthCells(cal.y, m).map(c => {
+        if (!c.inMonth) return h('span', {});
+        const tasks = tasksBy[c.ymd] || [], notes = notesOn(c.ymd), hs = holidaysOn(c.ymd), colour = dayVisual(c.ymd).colors[0];
+        const inside = [...hs.map(holName), ...tasks.map(x => x.title), ...notes.map(n => n.title || n.body.slice(0, 40))];
+        return h('button', { class: ['yr-day', isWeekend(c.d) ? 'wk' : '', colour ? 'coloured' : '', c.ymd === todayS ? 'today' : '', c.ymd === cal.sel ? 'sel' : ''].filter(Boolean).join(' '),
+          style: colour ? `--oc:${colour}` : null, 'data-date': c.ymd, title: inside.join('\n') || null, 'aria-label': fmtYMDlong(c.ymd), onclick: () => openDay(m, c.ymd) },
+          h('span', {}, String(c.d.getDate())),
+          h('span', { class: 'yr-dots' }, tasks.length ? h('i', { class: 'dt-t' }) : null, notes.length ? h('i', { class: 'dt-n' }) : null,
+            hs.length ? h('i', { class: hs[0].kind === 'religious' ? 'dt-r' : 'dt-h' }) : null));
+      }))))));
+}
+
 function render() {
   if ((state.settings.lang === 'ar' ? 'ar' : 'en') !== LANG) applyLang();       // e.g. a backup in the other language was imported
   const now = Date.now();
@@ -1783,7 +2094,7 @@ function render() {
   $('cntTasks').textContent = attnAll.length ? `⏰ ${attnAll.length}` : open.length;     // red badge shows even while another tab is open
   $('cntTasks').classList.toggle('alert', attnAll.length > 0); $('cntTasks').title = attnAll.length ? `${attnAll.length} need attention` : '';
   $('cntNotes').textContent = state.notes.length;
-  if (desktop && attnAll.length !== lastAttn) { lastAttn = attnAll.length; try { desktop.setAttention(attnAll.length); } catch (e) {} }
+  if (attnAll.length !== lastAttn) { lastAttn = attnAll.length; desktop.setAttention(attnAll.length); }
 
   if (tab === 'tasks') {
     $('summary').textContent = open.length
@@ -1816,33 +2127,22 @@ function render() {
     $('summary').textContent = nh && isAR() ? `الإجازة القادمة: ${nh.name} — ${fmtYMD(nh.ymd)}${nh.days === 0 ? ' (اليوم)' : ` (بعد ${arN(nh.days, AR_DAYS)})`}${nh.status === 'expected' ? ' · متوقعة' : ''}`
       : nh ? `Next holiday: ${nh.name} — ${fmtYMD(nh.ymd)}${nh.days === 0 ? ' (today)' : ` (in ${nh.days} day${nh.days === 1 ? '' : 's'})`}${nh.status === 'expected' ? ' · expected' : ''}` : 'Kuwait calendar';
   }
-  renderFooter(); renderBanners();
+  renderFooter(); renderDndChip();
   addTags.drawSug(); nTags.drawSug();                                  // keep the "your tags" suggestions current
 }
 let lastAttn = -1;
 
 function renderFooter() {
-  const hhmm = () => clockText(lastSaved);
-  if (desktop) $('saveInfo').textContent = !diskOk ? '⚠ NOT saved — the data file cannot be written'
-    : `Saved in ${dataPath.split(/[\\/]/).pop() || 'your data file'}${lastSaved ? ' · ' + hhmm() : ''} · works offline`;
-  else $('saveInfo').textContent = storageOk
-    ? (lastSaved ? `Saved on this PC · ${clockText(lastSaved)} · works offline` : 'Saved on this PC · works offline')
-    : '⚠ Browser storage is blocked — tasks are NOT being saved';
-  const b = $('backupInfo'); b.textContent = '';
-  if (backup.status === 'ok') b.append(`Backup file: ${backup.name} ✓`);
-  else if (backup.status === 'needs-permission') b.append(h('button', { onclick: reconnectBackup }, `Reconnect backup file (${backup.name})`));
-  else if (backup.status === 'error') b.append('⚠ Backup file could not be written');
-  else if (window.showSaveFilePicker && !desktop) b.append(h('button', { onclick: linkBackup }, 'Set up an auto-backup file'));
+  $('saveInfo').textContent = !diskOk ? '⚠ NOT saved — the data file cannot be written'
+    : `Saved in ${String(desktop.dataPath).split(/[\\/]/).pop()}${lastSaved ? ' · ' + clockText(lastSaved) : ''} · works offline`;
 }
 function renderBanners() {
   const box = $('banners'); box.textContent = '';
-  if (!storageOk && !desktop) box.append(h('div', { class: 'banner bad' }, h('span', {}, 'This browser is blocking local storage, so tasks cannot be saved here. Set up a backup file or use a normal (non-private) window.')));
-  if (desktop && !diskOk) box.append(h('div', { class: 'banner bad', id: 'diskBanner' }, h('span', {}, `Your changes are NOT being saved: the data file${dataPath ? ' (' + dataPath + ')' : ''} cannot be written. Check that its folder is not read-only, full or locked by another program. Use Settings → Export to keep a copy meanwhile.`)));
-  if (recovered) box.append(h('div', { class: 'banner warn' }, h('span', {}, 'Your tasks were restored from the automatic safety copy.'), h('button', { onclick: () => { recovered = false; renderBanners(); } }, 'OK')));
-  if (startedEmpty && backup.status === 'needs-permission')
-    box.append(h('div', { class: 'banner warn' }, h('span', {}, `No tasks found in this browser, but a backup file (${backup.name}) is linked.`), h('button', { onclick: reconnectBackup }, 'Restore from backup')));
-  if (!desktop && 'Notification' in window && Notification.permission === 'default')
-    box.append(h('div', { class: 'banner' }, h('span', {}, 'Turn on desktop notifications so reminders pop up even when this window is in the background.'), h('button', { onclick: askNotif }, 'Turn on')));
+  const banner = (kind, text, ...more) => box.append(h('div', { class: 'banner ' + kind }, h('span', {}, text), ...more));
+  if (!diskOk) banner('bad', `Your changes are NOT being saved: the data file (${desktop.dataPath}) cannot be written. Check that its folder is not read-only or full.`);
+  if (unreadable) banner('bad', `The data file (${desktop.dataPath}) could not be read, so nothing is written to it.`);
+  if (desktop.fallback) banner('warn', `The program’s folder cannot be written to, so your files are here instead: ${desktop.dataPath}`);
+  if (recovered) banner('warn', 'A damaged file was set aside and the automatic safety copy was used.', h('button', { onclick: () => { recovered = false; renderBanners(); } }, 'OK'));
 }
 
 /* ───────────────────────── add task form ───────────────────────── */
@@ -1958,73 +2258,92 @@ $('editForm').addEventListener('submit', e => {
   save(); render(); $('editDlg').close();
 });
 
-/* ───────────────────────── notifications permission ───────────────────────── */
-async function askNotif() {
-  try { await Notification.requestPermission(); } catch (e) {}
-  renderBanners(); renderSettingsStatus();
-  if (Notification.permission === 'granted') desktopNotify('Notifications are on', 'You will be reminded here about your deadlines.', 'hello');
+/* ───────────────────────── update a task: a note and / or a new date ───────────────────────── */
+let updating = null;
+const uDue = bindDateField($('uDate'), $('uDateBtn'), () => previewUpdate());
+function updatedDue() {                          // → { ok, due }
+  const r = uDue.get(); if (!r.ok) return { ok: false };
+  return { ok: true, due: r.value ? combine(r.value, $('uTime').value || state.settings.defaultTime) : null };
 }
+const sameDue = (a, b) => (a === null && b === null) || (a !== null && b !== null && Math.floor(a / SEC) === Math.floor(b / SEC));
+function previewUpdate() {
+  const t = find(updating); if (!t) return;
+  const r = updatedDue();
+  $('uPreview').textContent = !r.ok ? '' : sameDue(r.due, t.due) ? tr(t.due ? `Deadline stays ${fmtDate(t.due)}` : 'No deadline')
+    : tr(r.due ? `New deadline: ${fmtDate(r.due)}` : 'The deadline will be removed');
+}
+function resetUpdateDue() {
+  const t = find(updating); uDue.set(t.due ? toYMD(t.due) : ''); $('uTime').value = t.due ? timeOf(t.due) : ''; previewUpdate();
+}
+function openUpdate(id) {
+  const t = find(id); if (!t) return; updating = id;
+  $('uTask').textContent = t.title; $('uNote').value = '';
+  resetUpdateDue(); $('updDlg').showModal(); $('uNote').focus();
+}
+$('uTime').addEventListener('input', previewUpdate);
+$('uKeep').addEventListener('click', resetUpdateDue);
+document.querySelectorAll('#updForm [data-add]').forEach(b => b.addEventListener('click', () => {
+  const t = find(updating), r = uDue.get();
+  const from = r.ok && r.value ? ymdToDate(r.value).getTime() : Date.now();
+  uDue.set(toYMD(addDays(from, +b.dataset.add)));
+  if (!$('uTime').value) $('uTime').value = t.due ? timeOf(t.due) : state.settings.defaultTime;
+  previewUpdate();
+}));
+$('uCancel').addEventListener('click', () => $('updDlg').close());
+$('updForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = find(updating); if (!t) { $('updDlg').close(); return; }
+  const r = updatedDue();
+  if (!r.ok) { $('uDate').classList.add('bad'); $('uDate').focus(); toast('Type a date like 16/12/2026, or pick one from the calendar'); return; }
+  const note = $('uNote').value.trim(), moved = !sameDue(r.due, t.due);
+  if (!note && !moved) { $('uNote').focus(); toast('Write a note or change the deadline'); return; }
+  t.updates.push({ id: uid(), at: Date.now(), note, moved, from: moved ? t.due : null, to: moved ? r.due : null });
+  if (moved) { t.due = r.due; arm(t); state.held = state.held.filter(x => x !== t.id); }
+  save(); render(); $('updDlg').close(); toast('Task updated');
+});
 
-/* ───────────────────────── backup: file + import/export ───────────────────────── */
-const backup = { handle: null, name: '', status: 'none' };   // status: none | ok | needs-permission | error
-const snapshot = () => JSON.stringify({ app: 'task-reminder', exportedAt: new Date().toISOString(), ...state }, null, 2);
-
-let backupTimer = null;
-function scheduleBackupWrite() { if (backup.handle) { clearTimeout(backupTimer); backupTimer = setTimeout(writeBackup, 400); } }
-async function writeBackup() {
-  if (!backup.handle) return;
-  try {
-    if (backup.handle.queryPermission && (await backup.handle.queryPermission({ mode: 'readwrite' })) !== 'granted') { backup.status = 'needs-permission'; renderFooter(); renderBanners(); renderSettingsStatus(); return; }
-    const w = await backup.handle.createWritable(); await w.write(snapshot()); await w.close();
-    backup.status = 'ok';
-  } catch (e) { backup.status = 'error'; }
-  renderFooter(); renderBanners(); renderSettingsStatus();
+/* ───────────────────────── import / export ───────────────────────── */
+async function exportFile(kind) {
+  const { settings, ...data } = state;
+  const out = { app: 'task-reminder', kind, format: 2, exportedAt: new Date().toISOString() };
+  if (kind !== 'settings') out.data = data;
+  if (kind !== 'data') out.settings = settings;
+  const name = `task-reminder-${kind === 'all' ? 'everything' : kind}-${toYMD(Date.now())}.json`;
+  try { if (await desktop.exportFile(name, JSON.stringify(out, null, 2))) toast('Exported'); }
+  catch (e) { toast('Could not write that file'); }
 }
-async function linkBackup() {
-  if (!window.showSaveFilePicker) { toast('This browser can’t auto-save to a file. Use “Export now” instead.'); return; }
-  try {
-    const handle = await window.showSaveFilePicker({ suggestedName: 'task-reminder-backup.json', types: [{ description: 'Task Reminder backup', accept: { 'application/json': ['.json'] } }] });
-    backup.handle = handle; backup.name = handle.name;
-    try { await idb.set('backupHandle', handle); } catch (e) {}
-    await syncBackupAfterPermission(); if (backup.status === 'ok') toast('Auto-backup is on');
-  } catch (e) { if (e && e.name !== 'AbortError') toast('Could not set up the backup file'); }
+// Understands the three exports, the two files themselves, and anything made by 1.0.
+function readImport(text) {
+  let j; try { j = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (e) { return null; }
+  if (!j || typeof j !== 'object') return null;
+  const data = j.data && Array.isArray(j.data.tasks) ? j.data : Array.isArray(j.tasks) ? j : null;
+  const settings = j.settings && typeof j.settings === 'object' ? j.settings : null;
+  if (!data && !settings) return null;
+  const parsed = parseState(JSON.stringify(Object.assign({ v: 2, tasks: [], notes: [] }, data, { settings: settings || {} })));
+  return parsed && { parsed, data, settings };
 }
-// If this browser started with nothing, pull in whatever the backup file has (never overwrites existing items).
-async function recoverFromBackup() {
-  const s = parseState(await (await backup.handle.getFile()).text()); if (!s) return 0;
-  const have = new Set(state.tasks.map(t => t.id)), extra = s.tasks.filter(t => !have.has(t.id));
-  const haveN = new Set(state.notes.map(n => n.id)), extraN = s.notes.filter(n => !haveN.has(n.id));
-  if (isFirstRun) state.settings = s.settings;
-  state.tasks.push(...extra); state.notes.push(...extraN);
-  for (const [k, v] of Object.entries(s.dayColors)) if (!state.dayColors[k]) state.dayColors[k] = v;
-  if (isFirstRun) state.holidayEdits = s.holidayEdits;
-  return extra.length + extraN.length;
-}
-async function syncBackupAfterPermission() {
-  if (startedEmpty) {
-    startedEmpty = false;
-    const n = await recoverFromBackup();
-    if (n) { toast(`Restored ${n} item(s) from your backup file`); backup.status = 'ok'; save(); render(); return; }
-  }
-  await writeBackup();
-}
-async function reconnectBackup() {
-  try {
-    if ((await backup.handle.requestPermission({ mode: 'readwrite' })) === 'granted') await syncBackupAfterPermission();
-  } catch (e) { toast('Could not reach the backup file'); }
-  render();
-}
-function exportNow() {
-  const a = h('a', { href: URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' })), download: `task-reminder-backup-${new Date().toISOString().slice(0, 10)}.json` });
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+function applyImport({ parsed, data, settings }) {
+  if (data) Object.assign(state, { tasks: parsed.tasks, notes: parsed.notes, dayColors: parsed.dayColors, holidayEdits: parsed.holidayEdits, held: parsed.held });
+  // only what the file really contains: a 1.0 file must not reset the settings that are new in 2.0
+  if (settings) for (const key of Object.keys(settings)) if (key in DEFAULTS) state.settings[key] = parsed.settings[key];
+  save(); applyLang(); loadCustomSound(); applyScale(); render(); renderChips();
+  if ($('settingsDlg').open) fillSettings();
 }
 $('importFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  const s = parseState(await f.text());
-  if (!s) { toast('That file isn’t a Task Reminder backup'); return; }
-  if (!confirm(tr(`Replace everything with the ${s.tasks.length} task(s) and ${s.notes.length} note(s) in this file?`))) return;
-  state = s; save(); render(); renderChips(); toast('Backup imported');
+  const found = readImport(await f.text());
+  if (!found) { toast('That file isn’t a Task Reminder backup'); return; }
+  const { parsed, data, settings } = found, n = parsed.tasks.length, m = parsed.notes.length;
+  const question = data && settings ? `Replace your tasks, notes and settings with the ones in this file? (tasks: ${n}, notes: ${m})`
+    : data ? `Replace your tasks and notes with the ones in this file? (tasks: ${n}, notes: ${m})`
+    : 'Replace your settings with the ones in this file?';
+  if (!confirm(tr(question))) return;
+  applyImport(found); toast('Imported');
 });
+$('btnExportAll').addEventListener('click', () => exportFile('all'));
+$('btnExportData').addEventListener('click', () => exportFile('data'));
+$('btnExportSettings').addEventListener('click', () => exportFile('settings'));
+$('btnImport').addEventListener('click', () => $('importFile').click());
 
 /* ───────────────────────── settings (saved the moment you change something) ───────────────────────── */
 function onOffsetsChanged(old) {
@@ -2092,9 +2411,8 @@ $('sVolume').addEventListener('input', () => { state.settings.soundVolume = +$('
 $('sVolume').addEventListener('change', save);
 $('btnTestSound').addEventListener('click', playReminderSound);
 $('btnPickSound').addEventListener('click', () => $('soundFile').click());
-$('btnRemoveSound').addEventListener('click', async () => {
-  try { await idb.del('customSound'); } catch (e) {}
-  stopCustom(); await loadCustomSound();
+$('btnRemoveSound').addEventListener('click', () => {
+  state.settings.customSound = null; stopCustom(); loadCustomSound();
   if (state.settings.soundMode === 'custom') { state.settings.soundMode = 'chime'; $('sSoundMode').value = 'chime'; }
   state.settings.soundName = ''; save(); toast('Audio file removed — using the chime');
 });
@@ -2109,82 +2427,110 @@ $('soundFile').addEventListener('change', async e => {
   });
   URL.revokeObjectURL(url);
   if (!check.ok) { toast('That file can’t be played. Try a different MP3.'); return; }
-  try { await idb.set('customSound', { name: f.name, type: f.type, blob: f }); } catch (err) { toast('Could not save the audio file in this browser'); return; }
-  await loadCustomSound();
+  const dataUrl = await new Promise(res => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => res(''); r.readAsDataURL(f); });
+  if (!dataUrl) { toast('That file can’t be played. Try a different MP3.'); return; }
+  state.settings.customSound = { name: f.name, type: f.type || 'audio/mpeg', data: dataUrl.slice(dataUrl.indexOf(',') + 1) };     // kept inside the settings file
+  loadCustomSound();
   state.settings.soundMode = 'custom'; state.settings.soundName = f.name; $('sSoundMode').value = 'custom'; save();
   toast(check.dur > 30 ? 'Saved — only the first 30 seconds will play' : 'Audio saved');
   playReminderSound();
 });
 
 function renderSettingsStatus() {
-  const n = $('notifStatus');
-  if (desktop) {
-    n.textContent = 'Handled by the app — reminders appear as normal Windows notifications, even while the window is hidden in the tray.';
-    $('btnNotif').hidden = true; $('btnTestNotif').hidden = false;
-    $('backupIntro').textContent = 'Your tasks, notes and settings are saved in the file shown below, with a copy of the previous version and one copy per day for 3 weeks (the Task-Reminder-backups folder beside it). No internet needed. Moving over from the browser version? Use Export there, then Import here.';
-    $('backupStatus').textContent = `Data file: ${dataPath}`;
-    $('btnLink').hidden = true; return;
-  }
-  if (!('Notification' in window)) { n.textContent = 'Not supported by this browser. In-app alerts and the sound still work.'; $('btnNotif').hidden = true; }
-  else {
-    const p = Notification.permission;
-    n.textContent = p === 'granted' ? 'On.' : p === 'denied' ? 'Blocked. Click the lock icon in the address bar and allow notifications for this page.' : 'Off.';
-    $('btnNotif').hidden = p !== 'default';
-  }
-  $('backupStatus').textContent = backup.handle
-    ? `Auto-backup file: ${backup.name} — ${backup.status === 'ok' ? 'up to date ✓' : backup.status === 'needs-permission' ? 'needs permission (use “Reconnect” at the bottom of the page)' : 'problem writing the file'}`
-    : (window.showSaveFilePicker ? 'No auto-backup file set up yet.' : 'Auto-backup to a file needs Chrome or Edge. You can still use Export.');
-  $('btnLink').hidden = !window.showSaveFilePicker;
+  // the path stays left-to-right, also on the Arabic screen
+  const line = (el, label, path) => { el.textContent = ''; el.append(h('span', {}, label), ' ', h('bdi', { dir: 'ltr' }, path)); };
+  line($('dataFileLine'), 'Data file:', desktop.dataPath);
+  line($('settingsFileLine'), 'Settings file:', desktop.settingsPath);
 }
-async function openSettings() {
-  if (desktop) {
-    try { dataPath = desktop.dataPath(); const p = await desktop.getPrefs(); $('sLogin').checked = !!p.openAtLogin; $('sTray').checked = !!p.closeToTray; $('desktopSec').hidden = false; } catch (e) {}
-  }
+function fillSettings() {
   const S = state.settings;
   $('sLang').value = S.lang;
+  $('sFit').checked = S.scaleToFit; $('sLogin').checked = S.openAtLogin; $('sTray').checked = S.closeToTray;
   $('sDefTime').value = S.defaultTime; drawReminderLists();
   $('sRepeatOn').checked = S.repeatSec > 0; $('sRepeatTime').value = fmtHMS(S.repeatSec || 14400); $('sRepeatTime').disabled = !(S.repeatSec > 0);
   $('sSoundMode').value = S.soundMode; renderSoundStatus();
-  renderSettingsStatus(); $('settingsDlg').showModal();
+  renderSettingsStatus(); renderUpdate(); renderDnd();
 }
-function applyDesktopPrefs() { if (desktop) { try { desktop.setPrefs({ openAtLogin: $('sLogin').checked, closeToTray: $('sTray').checked }); } catch (e) {} } }
-$('sLogin').addEventListener('change', applyDesktopPrefs); $('sTray').addEventListener('change', applyDesktopPrefs);
+function openSettings() { $('settingsDlg').showModal(); fillSettings(); }
+$('sLogin').addEventListener('change', () => { state.settings.openAtLogin = $('sLogin').checked; save(); });
+$('sTray').addEventListener('change', () => { state.settings.closeToTray = $('sTray').checked; save(); });
+$('sFit').addEventListener('change', () => { state.settings.scaleToFit = $('sFit').checked; save(); applyScale(); });
 $('btnSettings').addEventListener('click', openSettings);
+$('dndChip').addEventListener('click', openSettings);
+$('dndSwitch').addEventListener('change', () => setDnd($('dndSwitch').checked));
+$('dndStart').addEventListener('click', () => {
+  const minutes = Math.round((Number($('dndH').value) || 0) * 60 + (Number($('dndM').value) || 0));
+  if (!(minutes > 0 && minutes <= 4320)) { toast('Choose how long, up to 72 hours'); return; }
+  setDnd(true, Date.now() + minutes * MIN);
+});
+$('quietAdd').addEventListener('click', () => addHours('quiet'));
+$('allowAdd').addEventListener('click', () => addHours('allow'));
 $('sLang').addEventListener('change', () => {                 // saved straight away, in the same file as the tasks and notes
   state.settings.lang = $('sLang').value === 'ar' ? 'ar' : 'en'; save();
   applyLang(); drawReminderLists(); renderSoundStatus(); renderSettingsStatus(); renderChips(); render();
 });
 $('settingsDlg').addEventListener('close', () => { stopCustom(); closePop(); });
-$('btnNotif').addEventListener('click', askNotif);
-$('btnTestNotif').addEventListener('click', () => {                // desktop app: check that Windows really shows a pop-up
-  desktopNotify('Task Reminder', 'This is a test. If you can read this pop-up, reminders will appear the same way.', 'test');
+$('btnTestNotif').addEventListener('click', () => {                // check that Windows really shows a pop-up
+  desktopNotify('Task Reminder', 'This is a test. If you can read this pop-up, reminders will appear the same way.');
   toast('Test notification sent — look near the clock (bottom right of the screen)');
 });
-$('btnLink').addEventListener('click', linkBackup);
-$('btnExport').addEventListener('click', exportNow);
-$('btnImport').addEventListener('click', () => $('importFile').click());
+
+/* ───────────────────────── updates: only when a button is pressed, never a prompt ───────────────────────── */
+let update = { state: 'idle' };
+function renderUpdate() {
+  const v = update.version, now = desktop.version;
+  const [text, label, busy] = {
+    idle: [`Version ${now}`, 'Check for updates'],
+    checking: [`Version ${now}`, 'Checking…', true],
+    latest: [`You have the latest version (${now}).`, 'Check for updates'],
+    available: [`Version ${v} is available. Updating is optional.`, 'Download and restart'],
+    installing: [`Downloading version ${v}…`, 'Please wait…', true],
+    'check-failed': ['Couldn’t check for updates. Check your internet connection and try again.', 'Check for updates'],
+    'install-failed': ['The update didn’t finish. Your current version and files are unchanged.', 'Try again'],
+  }[update.state];
+  $('updateStatus').textContent = text; $('btnUpdate').textContent = label; $('btnUpdate').disabled = !!busy;
+}
+$('btnUpdate').addEventListener('click', async () => {
+  if (update.state === 'available' || update.state === 'install-failed') {
+    update = { state: 'installing', version: update.version }; renderUpdate();
+    try { await writing; await desktop.installUpdate(); }          // the app restarts by itself
+    catch (e) { update = { state: 'install-failed', version: update.version }; renderUpdate(); }
+    return;
+  }
+  update = { state: 'checking' }; renderUpdate();
+  try { const r = await desktop.checkUpdate(); update = r.newer ? { state: 'available', version: r.newer } : { state: 'latest' }; }
+  catch (e) { update = { state: 'check-failed' }; }
+  renderUpdate();
+});
+
+/* ───────────────────────── scale to fit ───────────────────────── */
+let zoom = 1, fitTimer = null;
+function applyScale() {
+  document.body.classList.toggle('fit', state.settings.scaleToFit);
+  const width = window.innerWidth * zoom;                          // the window's width without magnification
+  const wanted = state.settings.scaleToFit ? Math.min(1.4, Math.max(1, width / 1500)) : 1;
+  if (Math.abs(wanted - zoom) > 0.06 || (wanted === 1 && zoom !== 1)) { zoom = Math.round(wanted * 20) / 20; desktop.setZoom(zoom); }
+}
+window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = setTimeout(applyScale, 250); });
 
 /* ───────────────────────── start-up ───────────────────────── */
-async function initBackup() {
-  if (desktop) return;                        // the desktop app already keeps a real file + daily copies
-  try {
-    const handle = await idb.get('backupHandle'); if (!handle) return;
-    backup.handle = handle; backup.name = handle.name;
-    const p = handle.queryPermission ? await handle.queryPermission({ mode: 'readwrite' }) : 'denied';
-    if (p === 'granted') await syncBackupAfterPermission(); else backup.status = 'needs-permission';
-  } catch (e) {}
-  render();
-}
+// no browser menu or page reload: this is a program, not a web page
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea') && !String(getSelection())) e.preventDefault(); });
+document.addEventListener('keydown', e => { if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && 'rpfgj'.includes(e.key.toLowerCase()))) e.preventDefault(); });
+desktop.on('tick', () => tick());
+desktop.on('settings-changed', changed => { Object.assign(state.settings, changed); settingsSent = ''; saveSettings(); if ($('settingsDlg').open) fillSettings(); });
 
 applyLang();
-renderChips(); render();
-if (recovered) save();                        // heal the main copy right away
-tick();                                       // catch up on anything that came due while the app was closed
-initBackup();
 loadCustomSound();
+applyScale();
+renderChips(); render(); renderBanners();
+// a first start, a file from 1.0, or a restored copy: write both files straight away
+if (!desktop.data || !desktop.settings || recovered) save(); else saveSettings();
+tick();                                       // catch up on anything that came due while the app was closed
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 window.addEventListener('focus', tick);
 $('title').focus();
+await desktop.ready();
 })();
 </script>
 </body>
