@@ -15,6 +15,11 @@ It works offline. The only time it goes online is when you press **Check for upd
 
 Don't want to install? Download `Task-Reminder.exe` instead, put it in a folder of its own and open it.
 
+## Profiles
+
+Up to five, from the picture button at the top. Each has its own tasks, notes, calendar marks, picture and theme.
+A profile can have a PIN, which keeps it from being opened in the app. **The PIN does not encrypt anything**: the data file can still be read.
+
 ## Your files
 
 Three things, side by side:
@@ -22,7 +27,7 @@ Three things, side by side:
 | File | What is in it |
 | --- | --- |
 | `Task-Reminder.exe` | the program |
-| `Task-Reminder-data.json` | tasks, their updates, notes, day colours and your holidays |
+| `Task-Reminder-data.json` | every profile: tasks, their updates, notes, day colours and your holidays |
 | `Task-Reminder-settings.json` | every setting, including your reminder sound |
 
 Copy them together to carry on somewhere else. A `Task-Reminder-backups` folder next to them holds safety copies.

@@ -65,6 +65,16 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// The screens are told, so that a profile with a PIN asks for it again the next time the window opens.
+fn hide_to_tray(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        if w.is_visible().unwrap_or(false) {
+            let _ = w.hide();
+            let _ = app.emit("hidden", ());
+        }
+    }
+}
+
 fn maximize_if_due(app: &AppHandle) {
     let Some(w) = app.get_webview_window("main") else { return };
     if w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(false) {
@@ -144,9 +154,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
                 remember_window(&handle);
                 if shell.close_to_tray() && !shell.quitting.load(Ordering::SeqCst) {
                     api.prevent_close();
-                    if let Some(w) = handle.get_webview_window("main") {
-                        let _ = w.hide();
-                    }
+                    hide_to_tray(&handle);
                 } else {
                     handle.exit(0);
                 }
@@ -155,7 +163,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
             WindowEvent::Resized(_) => {
                 if let Some(w) = handle.get_webview_window("main") {
                     if w.is_minimized().unwrap_or(false) && shell.close_to_tray() {
-                        let _ = w.hide();
+                        hide_to_tray(&handle);
                     }
                 }
             }

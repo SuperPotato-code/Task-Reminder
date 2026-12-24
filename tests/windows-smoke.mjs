@@ -231,8 +231,61 @@ await page.click('#btnUpdate');
 await page.waitForFunction(() => !document.querySelector('#btnUpdate').disabled, null, { timeout: 60000 });
 console.log('update check says:', await page.textContent('#updateStatus'));
 assert.deepStrictEqual(app.errors, []);
+await page.click('#sClose');
+
+/* ───────── profiles, with a PIN, in the real program ───────── */
+console.log('.. profiles');
+await page.click('#btnProfile'); await page.click('#addProfile');
+await page.fill('#pName', 'Private'); await page.fill('#pPin', '4821'); await page.fill('#pPin2', '4821');
+await picture(page, 'new-profile', 60);
+await page.click('#profForm button[type=submit]');
+await until('the second profile', () => read(dataFile).profiles.length === 2 && read(dataFile).profiles[1].pin.hash.length === 64);
+assert.strictEqual(read(dataFile).tasks.length, 3, 'the first profile keeps its tasks');
+assert.strictEqual(await page.locator('#lists .row').count(), 0, 'a new profile starts empty');
+step('a second profile with a PIN');
+
+assert.strictEqual(ps(`(Get-Process -Id ${app.child.pid}).CloseMainWindow()`), 'True');
+await sleep(2000);
+const back = spawn(exe, [], { stdio: 'ignore' });
+await until('the second start to hand over', () => !alive(back));
+await until('the PIN screen', () => page.isVisible('#lockScreen'));
+assert(!(await page.isVisible('.wrap')), 'the profile must not show before the PIN');
+await page.fill('#lockPin', '0000'); await page.click('#lockForm button[type=submit]');
+await until('the refusal', async () => (await page.textContent('#lockError')).includes('Wrong'));
+await picture(page, 'lock', 60);
+await page.fill('#lockPin', '4821'); await page.click('#lockForm button[type=submit]');
+await until('the profile to open', () => page.isVisible('.wrap'));
+step('asks for the PIN after the tray, and only the right one opens it');
+
+/* import must wait for the answer (the window's own confirm box does not, in this program) */
+const incoming = path.join(os.tmpdir(), 'tr-import.json');
+fs.writeFileSync(incoming, JSON.stringify({ tasks: [{ id: 'imp', title: 'Imported task' }], notes: [] }));
+await page.click('#btnSettings');
+await page.setInputFiles('#importFile', incoming);
+await page.waitForSelector('#askDlg[open]');
+await sleep(1500);
+assert.strictEqual(read(dataFile).profiles[1].tasks.length, 0, 'imported before being answered');
+await page.click('#askDlg button[value=no]');
+await sleep(1000);
+assert.strictEqual(read(dataFile).profiles[1].tasks.length, 0, 'imported although cancelled');
+await page.setInputFiles('#importFile', incoming); await page.click('#askYes');
+await until('the import', () => read(dataFile).profiles[1].tasks.length === 1);
+assert.strictEqual(read(dataFile).tasks.length, 3);
+await page.click('#sClose');
+step('import asks first and changes only the profile you are in');
+assert.deepStrictEqual(app.errors, []);
 console.log('.. closing the program');
 await stop(app);
+
+app = await start(exe);
+({ page } = app);
+await until('the PIN screen at start', () => page.isVisible('#lockScreen'));
+await page.click('#lockOthers button:has-text("My profile")');
+await until('the first profile', () => page.isVisible('.wrap'));
+await until('the choice on disk', () => read(dataFile).active === read(dataFile).profiles[0].id);
+assert.deepStrictEqual(app.errors, []);
+await stop(app);
+step('locked from the start; another profile can still be opened');
 
 /* ───────── "Start minimized": every start, in the tray or on the taskbar ───────── */
 async function startWith(window, settings, args) {

@@ -371,6 +371,45 @@ html[data-tone=dark] .tk{color:#1a1205} html[data-tone=dark] .tk.over{color:#1a0
 .about{color:var(--muted);font-size:12.5px}
 [hidden]{display:none!important}
 
+/* profiles */
+.prof-btn{display:flex;align-items:center;gap:8px;height:38px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:0 4px;color:var(--text);font-weight:600;font-size:14px}
+.prof-btn:hover{background:var(--card)}
+.prof-btn>span{max-width:130px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-inline-end:8px}
+@media (max-width:520px){.prof-btn>span{display:none}}
+.ava{width:30px;height:30px;border-radius:50%;object-fit:cover;flex:none;display:block}
+.ava.big{width:76px;height:76px}
+.prof-menu{display:grid;gap:2px;min-width:220px;padding:6px}
+.prof-menu button{display:flex;align-items:center;gap:10px;background:transparent;border:0;border-radius:8px;padding:6px 8px;text-align:start}
+.prof-menu button:hover:not(:disabled){background:var(--bg)}
+.prof-menu button[aria-current=true]{background:var(--accent-soft);font-weight:600}
+.prof-menu button:disabled{cursor:default;color:var(--muted)}
+.prof-menu .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof-line{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.prof-line .n{flex:1;min-width:80px;font-weight:600;overflow-wrap:anywhere}
+.pics{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pics button{background:none;border:2px solid transparent;border-radius:50%;padding:2px}
+.pics button[aria-pressed=true]{border-color:var(--accent)}
+.pics .ava{width:46px;height:46px}
+.pin-row{display:flex;gap:8px}
+input[type=password]{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+.dlg-foot .grow{flex:1}
+.ghost.danger{color:var(--danger)}
+#askDlg{width:min(420px,94vw)}
+#askDlg p{margin:0}
+body.locked .wrap{display:none}
+#lockScreen{position:fixed;inset:0;display:flex;overflow:auto;padding:20px;background:var(--bg)}
+.lock-card{width:min(340px,100%);margin:auto;padding:24px;display:grid;gap:14px;justify-items:center;text-align:center}
+.lock-card h2{margin:0;font-size:19px;overflow-wrap:anywhere}
+.lock-card form{display:grid;gap:10px;width:100%}
+.lock-card input{text-align:center;letter-spacing:.3em}
+.lock-card input::placeholder{letter-spacing:0}
+.lock-card .btn-row{justify-content:center}
+#lockError{color:var(--danger);margin:0;min-height:1.2em}
+#lockOthers{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+#lockOthers button{display:flex;align-items:center;gap:7px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:3px 12px 3px 4px;font-size:13.5px}
+html[dir=rtl] #lockOthers button{padding:3px 4px 3px 12px}
+#lockOthers .ava{width:24px;height:24px}
+
 /* do not disturb */
 .head-btns{display:flex;gap:8px;align-items:center}
 .dnd-chip{background:var(--warn-bg);color:var(--warn);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
@@ -443,6 +482,7 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
       <p class="sub" id="summary">&nbsp;</p>
     </div>
     <div class="head-btns">
+      <button class="prof-btn" id="btnProfile" title="Profiles" aria-label="Profiles" aria-haspopup="true"></button>
       <button class="dnd-chip" id="dndChip" hidden></button>
       <button class="icon-btn" id="btnSettings" title="Settings" aria-label="Settings">⚙</button>
     </div>
@@ -623,7 +663,14 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
 
     <div class="field"><label for="sLang">Language · اللغة</label>
       <select id="sLang"><option value="en">English</option><option value="ar">العربية</option></select></div>
+
+    <h3>This profile</h3>
+    <div class="prof-line" id="sProfLine"></div>
     <div class="field"><span>Theme</span><div class="themes" id="themes" role="group" aria-label="Theme"></div></div>
+    <div class="checks">
+      <div class="opt"><label><input type="checkbox" id="sOthers"> Receive reminders from other profiles</label>
+        <p class="hint">When this is off, their reminders wait until you switch to them.</p></div>
+    </div>
 
     <h3>Window</h3>
     <div class="checks">
@@ -712,6 +759,7 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
 
     <h3>Import and export</h3>
     <p class="hint">Your two files sit next to the program. Copy them with the .exe to carry on somewhere else.</p>
+    <p class="hint">Export and import work on the profile you are in. To move every profile at once, copy the two files.</p>
     <p class="hint" id="dataFileLine"></p>
     <p class="hint" id="settingsFileLine"></p>
     <div class="btn-row">
@@ -733,6 +781,68 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
     <div class="dlg-foot"><button type="submit" class="primary">Done</button></div>
   </form>
 </dialog>
+
+<!-- Add or edit a profile -->
+<dialog id="profDlg">
+  <form id="profForm" autocomplete="off">
+    <h2 id="profTitle">New profile</h2>
+    <label class="field"><span>Name</span><input type="text" id="pName" dir="auto" maxlength="30"></label>
+    <div class="field"><span>Picture</span><div class="pics" id="pPics" role="group" aria-label="Picture"></div>
+      <div class="btn-row"><button type="button" class="ghost" id="pPick">Choose your own picture…</button></div>
+      <input type="file" id="pFile" accept="image/*" hidden></div>
+    <div class="field" id="pPinBox"><span>PIN (optional, 4 to 8 digits)</span>
+      <div class="pin-row">
+        <input type="password" id="pPin" inputmode="numeric" maxlength="8" dir="ltr" placeholder="PIN" aria-label="PIN" autocomplete="new-password">
+        <input type="password" id="pPin2" inputmode="numeric" maxlength="8" dir="ltr" placeholder="Repeat PIN" aria-label="Repeat PIN" autocomplete="new-password">
+      </div>
+      <p class="hint">A PIN stops others from opening this profile in the app. It does not encrypt your file.</p>
+    </div>
+    <div class="dlg-foot">
+      <button type="button" class="ghost danger" id="pDelete">Delete profile</button><span class="grow"></span>
+      <button type="button" class="ghost" id="pCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Add, change or remove a PIN -->
+<dialog id="pinDlg">
+  <form id="pinForm" autocomplete="off">
+    <h2 id="pinTitle">Add a PIN</h2>
+    <label class="field" id="pinOldBox"><span>Current PIN</span><input type="password" id="pinOld" inputmode="numeric" maxlength="8" dir="ltr"></label>
+    <label class="field"><span>New PIN (4 to 8 digits)</span><input type="password" id="pinNew" inputmode="numeric" maxlength="8" dir="ltr" autocomplete="new-password"></label>
+    <label class="field"><span>Repeat the new PIN</span><input type="password" id="pinNew2" inputmode="numeric" maxlength="8" dir="ltr" autocomplete="new-password"></label>
+    <p class="hint">A PIN stops others from opening this profile in the app. It does not encrypt your file.</p>
+    <div class="dlg-foot">
+      <button type="button" class="ghost danger" id="pinRemove">Remove PIN</button><span class="grow"></span>
+      <button type="button" class="ghost" id="pinCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- A yes / no question (the window's own confirm box does not wait for the answer in this program) -->
+<dialog id="askDlg">
+  <form method="dialog">
+    <p id="askText"></p>
+    <p class="hint" id="askNote"></p>
+    <div class="dlg-foot"><button type="submit" class="ghost" value="no">Cancel</button><button type="submit" class="primary" value="yes" id="askYes"></button></div>
+  </form>
+</dialog>
+
+<!-- A profile with a PIN -->
+<div id="lockScreen" hidden>
+  <div class="card lock-card">
+    <img class="ava big" id="lockPic" alt="">
+    <h2 id="lockName"></h2>
+    <form id="lockForm" autocomplete="off">
+      <input type="password" id="lockPin" inputmode="numeric" maxlength="8" dir="ltr" placeholder="PIN" aria-label="PIN">
+      <p id="lockError" role="alert"></p>
+      <div class="btn-row"><button type="button" class="ghost" id="lockCancel">Cancel</button><button type="submit" class="primary">Unlock</button></div>
+    </form>
+    <div id="lockOthers" role="group" aria-label="Other profiles"></div>
+  </div>
+</div>
 
 <div id="toast" popover="manual" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
@@ -762,6 +872,21 @@ function cleanDnd(d) {
   return { manual: { on: !!m.on, until: Number(m.until) || 0 }, skipUntil: Number(d.skipUntil) || 0, quiet: cleanRanges(d.quiet), allow: cleanRanges(d.allow) };
 }
 const APP_NAME = 'Task Reminder';
+const MAX_PROFILES = 5;
+const LISTS = ['tasks', 'notes', 'dayColors', 'holidayEdits', 'held'];          // what each profile has of its own
+/* The six ready-made profile pictures: simple animal faces, drawn here. */
+const eyes = (x, y, r = 3, c = '#26211f') => `<circle cx='${32 - x}' cy='${y}' r='${r}' fill='${c}'/><circle cx='${32 + x}' cy='${y}' r='${r}' fill='${c}'/>`;
+const PICTURES = Object.fromEntries(Object.entries({
+  a1: ['#5b7cfa', `<path d='M15 13l12 9h10l12-9v24c0 10-8 16-17 16s-17-6-17-16z' fill='#fbe3c4'/>${eyes(8, 33)}<path d='M29 40h6l-3 3.5z' fill='#d9576b'/><path d='M32 43q-3 4-6 1M32 43q3 4 6 1M12 38l10 2M12 45l10-2M52 38l-10 2M52 45l-10-2' stroke='#26211f' stroke-width='1.3' fill='none' stroke-linecap='round'/>`],
+  a2: ['#2f9e8f', `<circle cx='19' cy='19' r='8' fill='#8a5a3b'/><circle cx='45' cy='19' r='8' fill='#8a5a3b'/><circle cx='32' cy='35' r='19' fill='#a8734a'/><ellipse cx='32' cy='43' rx='10' ry='8' fill='#f3dcc0'/>${eyes(8, 31)}<ellipse cx='32' cy='40' rx='4' ry='3' fill='#26211f'/>`],
+  a3: ['#e0679c', `<ellipse cx='24' cy='19' rx='6' ry='15' fill='#fff'/><ellipse cx='40' cy='19' rx='6' ry='15' fill='#fff'/><ellipse cx='24' cy='19' rx='2.5' ry='10' fill='#f6b8cf'/><ellipse cx='40' cy='19' rx='2.5' ry='10' fill='#f6b8cf'/><circle cx='32' cy='39' r='16' fill='#fff'/>${eyes(7, 36)}<path d='M29 43h6l-3 3z' fill='#d9576b'/><path d='M32 46v3' stroke='#26211f' stroke-width='1.3'/>`],
+  a4: ['#3d4a5c', `<path d='M12 12l14 10h12l14-10-2 25-18 17-18-17z' fill='#f4781f'/><path d='M14 37l18 17 18-17c-7-2-14 1-18 8-4-7-11-10-18-8z' fill='#fff'/>${eyes(9, 33)}<circle cx='32' cy='51' r='3.5' fill='#26211f'/>`],
+  a5: ['#8e5bd0', `<path d='M15 12l10 8h14l10-8-1 17c4 14-4 26-16 26S12 43 16 29z' fill='#caa06a'/><circle cx='24' cy='30' r='9' fill='#fff'/><circle cx='40' cy='30' r='9' fill='#fff'/>${eyes(8, 30, 4)}<path d='M28 38h8l-4 7z' fill='#f2a20c'/>`],
+  a6: ['#57a863', `<circle cx='18' cy='19' r='8' fill='#26211f'/><circle cx='46' cy='19' r='8' fill='#26211f'/><circle cx='32' cy='35' r='19' fill='#fff'/><ellipse cx='24' cy='33' rx='5.5' ry='7' transform='rotate(30 24 33)' fill='#26211f'/><ellipse cx='40' cy='33' rx='5.5' ry='7' transform='rotate(-30 40 33)' fill='#26211f'/>${eyes(8, 32, 2, '#fff')}<ellipse cx='32' cy='43' rx='4' ry='3' fill='#26211f'/>`],
+}).map(([id, [bg, art]]) => [id, `data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='${bg}'/>${art}</svg>`)}`]));
+const cleanPicture = v => Object.hasOwn(PICTURES, v) || (typeof v === 'string' && v.length < 300000 && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+=*$/.test(v)) ? v : 'a1';
+const cleanPin = p => p && /^[0-9a-f]{32}$/.test(p.salt) && /^[0-9a-f]{64}$/.test(p.hash) ? { salt: p.salt, hash: p.hash } : null;
+const curOf = s => s.profiles.find(p => p.id === s.active) || s.profiles[0];
 const PALETTE = [['#e5484d', 'Red'], ['#f76b15', 'Orange'], ['#e5a50a', 'Yellow'], ['#30a46c', 'Green'], ['#12a594', 'Teal'],
                  ['#3e63dd', 'Blue'], ['#8e4ec6', 'Purple'], ['#d6409f', 'Pink'], ['#7d8590', 'Gray']];
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -958,9 +1083,30 @@ const AR = {
   'Language': 'اللغة', 'Send a test notification': 'إرسال إشعار تجريبي',
   'This is a test. If you can read this pop-up, reminders will appear the same way.': 'هذا اختبار. إن كنت تقرأ هذه النافذة المنبثقة فستظهر التذكيرات بالطريقة نفسها.',
   'Test notification sent — look near the clock (bottom right of the screen)': 'تم إرسال إشعار تجريبي — انظر قرب الساعة (أسفل الشاشة)', 'Tomorrow': 'غدًا', 'this reminder time': 'وقت التذكير هذا', 'Remove this reminder time': 'إزالة وقت التذكير هذا',
+  // profiles
+  'Profiles': 'الملفات الشخصية', 'Other profiles': 'ملفات شخصية أخرى', 'My profile': 'ملفي', 'This profile': 'هذا الملف الشخصي',
+  'Receive reminders from other profiles': 'استقبال تذكيرات الملفات الشخصية الأخرى',
+  'When this is off, their reminders wait until you switch to them.': 'عند إيقافه تنتظر تذكيراتها إلى أن تنتقل إليها.',
+  'Export and import work on the profile you are in. To move every profile at once, copy the two files.': 'التصدير والاستيراد يخصّان الملف الشخصي الحالي. لنقل جميع الملفات الشخصية معًا انسخ الملفين.',
+  '＋ Add profile': '＋ إضافة ملف شخصي', 'Up to 5 profiles': 'الحد الأقصى 5 ملفات شخصية', 'Profile added': 'تمت إضافة الملف الشخصي', 'Profile deleted': 'تم حذف الملف الشخصي',
+  'New profile': 'ملف شخصي جديد', 'Edit profile': 'تعديل الملف الشخصي', 'Edit profile…': 'تعديل الملف الشخصي…', 'Name': 'الاسم', 'Type a name': 'اكتب اسمًا',
+  'Picture': 'الصورة', 'Choose your own picture…': 'اختر صورتك…', 'That picture can’t be opened. Try another one.': 'تعذّر فتح هذه الصورة. جرّب صورة أخرى.',
+  'Delete profile': 'حذف الملف الشخصي', 'Locked with a PIN': 'مقفل برمز سري', 'Replace': 'استبدال',
+  'This file has several profiles. Only the first one is imported, into the profile you are in.': 'يحتوي هذا الملف على عدة ملفات شخصية. يُستورد الأول فقط إلى الملف الشخصي الحالي.',
+  'PIN': 'الرمز السري', 'Repeat PIN': 'أعد كتابة الرمز', 'PIN (optional, 4 to 8 digits)': 'رمز سري (اختياري، من 4 إلى 8 أرقام)',
+  'A PIN stops others from opening this profile in the app. It does not encrypt your file.': 'يمنع الرمز السري غيرك من فتح هذا الملف داخل التطبيق، لكنه لا يشفّر ملف البيانات.',
+  'Add a PIN': 'إضافة رمز سري', 'Change PIN': 'تغيير الرمز السري', 'Remove PIN': 'إزالة الرمز السري', 'Current PIN': 'الرمز الحالي',
+  'New PIN (4 to 8 digits)': 'الرمز الجديد (من 4 إلى 8 أرقام)', 'Repeat the new PIN': 'أعد كتابة الرمز الجديد',
+  'Unlock': 'فتح', 'Wrong PIN': 'رمز سري خاطئ', 'The current PIN is wrong': 'الرمز السري الحالي خاطئ', 'Use 4 to 8 digits': 'استخدم من 4 إلى 8 أرقام',
+  'The two PINs are not the same': 'الرمزان غير متطابقين', 'PIN saved': 'تم حفظ الرمز السري', 'PIN removed': 'تمت إزالة الرمز السري',
+  'A task needs attention': 'مهمة تحتاج إلى انتباه',
 };
 const AR_PAT = [
   [/^Version (\S+)$/, v => `الإصدار ${v}`],
+  [/^⏰ Reminder from (.+)$/, x => `⏰ تذكير من ${x}`],
+  [/^(\d+) tasks need attention$/, n => `${arN(+n, AR_TASKS)} تحتاج إلى انتباه`],
+  [/^Delete this profile and everything in it\? \(tasks: (\d+), notes: (\d+)\)$/, (a, b) => `حذف هذا الملف الشخصي وكل ما فيه؟ (المهام: ${a}، الملاحظات: ${b})`],
+  [/^Picture (\d+)$/, n => `صورة ${n}`],
   [/^What’s new in (\S+)$/, v => `الجديد في ${v}`],
   [/^You have the latest version \((\S+)\)\.$/, v => `لديك أحدث إصدار (${v}).`],
   [/^Version (\S+) is available\. Updating is optional\.$/, v => `الإصدار ${v} متاح. التحديث اختياري.`],
@@ -1262,7 +1408,7 @@ function canonicalizeTags(items, dict) {        // dict: lowercase → display s
 function tagColor(name) { let x = 0; for (const ch of tagKey(name)) x = (x * 31 + ch.codePointAt(0)) >>> 0; return `hsl(${x % 360} 52% 46%)`; }   // same tag, same colour, always
 const tagStyle = name => `--tc:${tagColor(name)}`;
 
-let upgraded = false;                 // set when older settings were given 2.1's new defaults
+let upgraded = false;                 // set when what was read should be written back in today's shape
 function parseState(raw) {
   try {
     const s = JSON.parse(raw);
@@ -1300,35 +1446,55 @@ function parseState(raw) {
     const snd = S.customSound;
     S.customSound = snd && typeof snd.data === 'string' && /^[A-Za-z0-9+/=]+$/.test(snd.data) ? { name: String(snd.name || 'sound.mp3'), type: /^audio\//.test(snd.type) ? snd.type : 'audio/mpeg', data: snd.data } : null;
     S.dnd = cleanDnd(S.dnd);
-    s.held = (Array.isArray(s.held) ? s.held : []).filter(x => typeof x === 'string');
-    s.tasks = s.tasks.filter(t => t && t.id && typeof t.title === 'string').map(t => {
-      const o = Object.assign({ notes: '', due: null, done: false, doneAt: 0, ack: [], notified: {}, snoozeUntil: 0, lastNag: 0, created: Date.now() }, t);
-      o.color = cleanColor(o.color);
-      o.updates = (Array.isArray(o.updates) ? o.updates : []).filter(u => u && Number.isFinite(u.at)).map(u => ({
-        id: String(u.id || uid()), at: u.at, note: String(u.note || '').slice(0, 1000), moved: !!u.moved, from: Number(u.from) || null, to: Number(u.to) || null }));
-      for (const off of added) if (!o.done && o.due && o.due - off * SEC <= Date.now() && !o.notified[off]) {   // nothing about the past
-        o.ack = [...o.ack, off]; o.notified = { ...o.notified, [off]: Date.now() }; upgraded = true; }
-      return o;
+    const several = Array.isArray(s.profiles) ? s.profiles.filter(p => p && typeof p === 'object') : [];
+    if (!several.length) upgraded = true;                    // from before 2.2: everything becomes the first profile
+    const list = several.length ? several : [{ id: 'main', theme: S.theme }];
+    // The first profile's lists stay where 2.1 kept them, so an older version still finds them.
+    list[0] = Object.assign({}, list[0], Object.fromEntries(LISTS.map(k => [k, s[k]])));
+    const ids = new Set();
+    s.profiles = list.map(p => {
+      const o = cleanLists(Object.assign({}, p), added);
+      let id = String(p.id || uid()); while (ids.has(id)) id = uid(); ids.add(id);
+      return { id, name: String(p.name || '').trim().slice(0, 30), pin: cleanPin(p.pin), theme: THEMES.some(t => t[0] === p.theme) ? p.theme : 'system',
+        remindOthers: !!p.remindOthers, picture: cleanPicture(p.picture), ...Object.fromEntries(LISTS.map(k => [k, o[k]])) };
     });
-    s.notes = (Array.isArray(s.notes) ? s.notes : []).filter(n => n && n.id && typeof n.body === 'string').map(n => {
-      const o = Object.assign({ title: '', pinned: false, date: '', created: Date.now(), updated: Date.now() }, n);
-      o.title = String(o.title || ''); o.color = cleanColor(o.color); o.pinned = !!o.pinned; o.date = isYMD(o.date) ? o.date : '';
-      o.endDate = o.date && isYMD(o.endDate) ? o.endDate : '';              // a note is a single date, or a duration from date → endDate
-      if (o.endDate && o.endDate < o.date) [o.date, o.endDate] = [o.endDate, o.date];
-      if (o.endDate === o.date) o.endDate = '';
-      return o;
-    });
-    const tagNames = new Map(); canonicalizeTags(s.tasks, tagNames); canonicalizeTags(s.notes, tagNames);
-    const dc = {}; for (const [k, v] of Object.entries(s.dayColors || {})) if (isYMD(k) && cleanColor(v)) dc[k] = cleanColor(v);
-    s.dayColors = dc;
-    const he = s.holidayEdits || {};
-    s.holidayEdits = {
-      added: (Array.isArray(he.added) ? he.added : []).filter(a => a && isYMD(a.date) && typeof a.name === 'string' && a.name.trim()).map(a => ({ id: String(a.id || uid()), date: a.date, name: a.name.trim().slice(0, 80) })),
-      hidden: (Array.isArray(he.hidden) ? he.hidden : []).filter(x => typeof x === 'string'),
-    };
+    if (!s.profiles.some(p => p.id === s.active)) s.active = s.profiles[0].id;
+    for (const k of LISTS) {                                 // state.tasks, state.notes … always mean: the profile you are in
+      delete s[k];
+      Object.defineProperty(s, k, { get: () => curOf(s)[k], set: v => { curOf(s)[k] = v; }, configurable: true });
+    }
     return s;
   } catch (e) { /* fall through */ }
   return null;
+}
+function cleanLists(s, added) {
+  s.held = (Array.isArray(s.held) ? s.held : []).filter(x => typeof x === 'string');
+  s.tasks = (Array.isArray(s.tasks) ? s.tasks : []).filter(t => t && t.id && typeof t.title === 'string').map(t => {
+    const o = Object.assign({ notes: '', due: null, done: false, doneAt: 0, ack: [], notified: {}, snoozeUntil: 0, lastNag: 0, created: Date.now() }, t);
+    o.color = cleanColor(o.color);
+    o.updates = (Array.isArray(o.updates) ? o.updates : []).filter(u => u && Number.isFinite(u.at)).map(u => ({
+      id: String(u.id || uid()), at: u.at, note: String(u.note || '').slice(0, 1000), moved: !!u.moved, from: Number(u.from) || null, to: Number(u.to) || null }));
+    for (const off of added) if (!o.done && o.due && o.due - off * SEC <= Date.now() && !o.notified[off]) {   // nothing about the past
+      o.ack = [...o.ack, off]; o.notified = { ...o.notified, [off]: Date.now() }; upgraded = true; }
+    return o;
+  });
+  s.notes = (Array.isArray(s.notes) ? s.notes : []).filter(n => n && n.id && typeof n.body === 'string').map(n => {
+    const o = Object.assign({ title: '', pinned: false, date: '', created: Date.now(), updated: Date.now() }, n);
+    o.title = String(o.title || ''); o.color = cleanColor(o.color); o.pinned = !!o.pinned; o.date = isYMD(o.date) ? o.date : '';
+    o.endDate = o.date && isYMD(o.endDate) ? o.endDate : '';              // a note is a single date, or a duration from date → endDate
+    if (o.endDate && o.endDate < o.date) [o.date, o.endDate] = [o.endDate, o.date];
+    if (o.endDate === o.date) o.endDate = '';
+    return o;
+  });
+  const tagNames = new Map(); canonicalizeTags(s.tasks, tagNames); canonicalizeTags(s.notes, tagNames);
+  const dc = {}; for (const [k, v] of Object.entries(s.dayColors || {})) if (isYMD(k) && cleanColor(v)) dc[k] = cleanColor(v);
+  s.dayColors = dc;
+  const he = s.holidayEdits || {};
+  s.holidayEdits = {
+    added: (Array.isArray(he.added) ? he.added : []).filter(a => a && isYMD(a.date) && typeof a.name === 'string' && a.name.trim()).map(a => ({ id: String(a.id || uid()), date: a.date, name: a.name.trim().slice(0, 80) })),
+    hidden: (Array.isArray(he.hidden) ? he.hidden : []).filter(x => typeof x === 'string'),
+  };
+  return s;
 }
 function freshState() { return parseState(JSON.stringify({ v: 2, tasks: [], notes: [], settings: {}, savedAt: 0 })); }
 /* Two files next to the program. A 1.0 data file still has the settings inside; they move to their own file on first start. */
@@ -1341,6 +1507,10 @@ function loadState() {
 const loaded = loadState();
 const unreadable = !!desktop.data && !loaded;          // never write over a file that could not be understood
 let state = loaded || freshState();
+const cur = () => curOf(state);
+const profile = id => state.profiles.find(p => p.id === id);
+const audible = () => cur().remindOthers ? state.profiles : [cur()];          // whose reminders may ring now
+state.settings.theme = cur().theme;
 lastSaved = state.savedAt || 0;
 LANG = state.settings.lang === 'ar' ? 'ar' : 'en';
 
@@ -1358,8 +1528,10 @@ function save() {
   state.savedAt = Date.now(); lastSaved = state.savedAt;
   saveSettings();                                       // first, so nothing is lost while moving them out of a 1.0 file
   if (!unreadable) {
-    const { settings, ...data } = state;
-    const text = JSON.stringify({ app: 'task-reminder', kind: 'data', format: 2, ...data });
+    const [first, ...rest] = state.profiles;
+    const { tasks, notes, dayColors, holidayEdits, held, ...about } = first;
+    const text = JSON.stringify({ app: 'task-reminder', kind: 'data', format: 3, v: 2, savedAt: state.savedAt,
+      tasks, notes, dayColors, holidayEdits, held, active: state.active, profiles: [about, ...rest] });
     writing = writing.then(() => desktop.saveData(text)).then(ok => setDisk(ok !== false), () => setDisk(false));
   }
   renderFooter();
@@ -1459,20 +1631,22 @@ function addHours(key) {
   dndChanged();
 }
 
-// Marks and collects every reminder that has come due by `at`.
+// Marks and collects every reminder that has come due by `at`. A profile that may not ring now is left
+// completely alone: its reminders arrive together when you switch to it.
 function collect(at, now, hits) {
   let changed = false;
   const rep = state.settings.repeatSec;
-  for (const t of state.tasks) {
+  for (const p of audible()) for (const t of p.tasks) {
     if (t.done || !t.due) continue;
+    const hit = () => { hits.set(p.id + ':' + t.id, { p, t }); changed = true; };
     if (t.snoozeUntil) {
-      if (at >= t.snoozeUntil) { t.snoozeUntil = 0; t.lastNag = now; hits.set(t.id, t); changed = true; }
+      if (at >= t.snoozeUntil) { t.snoozeUntil = 0; t.lastNag = now; hit(); }
       else continue;
     }
     for (const off of state.settings.offsets) {
-      if (at >= t.due - off * SEC && !t.notified[off]) { t.notified[off] = now; if (off < 0) t.lastNag = now; hits.set(t.id, t); changed = true; }
+      if (at >= t.due - off * SEC && !t.notified[off]) { t.notified[off] = now; if (off < 0) t.lastNag = now; hit(); }
     }
-    if (rep > 0 && at > t.due && at - (t.lastNag || t.due) >= rep * SEC) { t.lastNag = now; hits.set(t.id, t); changed = true; }
+    if (rep > 0 && at > t.due && at - (t.lastNag || t.due) >= rep * SEC) { t.lastNag = now; hit(); }
   }
   return changed;
 }
@@ -1484,11 +1658,12 @@ function tick() {
   // whatever else is due within the next minute goes into the same notification, so they arrive once, not one by one
   if (hits.size && collect(now + MIN, now, hits)) changed = true;
   if (dndAt(now).on) {                                      // hold them back: nothing is lost
-    for (const id of hits.keys()) if (!state.held.includes(id)) { state.held.push(id); changed = true; }
+    for (const { p, t } of hits.values()) if (!p.held.includes(t.id)) { p.held.push(t.id); changed = true; }
     hits.clear();
-  } else if (state.held.length) {
-    for (const id of state.held) { const t = find(id); if (t && !t.done && t.due && !(t.snoozeUntil > now)) hits.set(id, t); }
-    state.held = []; changed = true;
+  } else for (const p of audible()) {
+    if (!p.held.length) continue;
+    for (const id of p.held) { const t = p.tasks.find(x => x.id === id); if (t && !t.done && t.due && !(t.snoozeUntil > now)) hits.set(p.id + ':' + id, { p, t }); }
+    p.held = []; changed = true;
   }
   if (changed) save();
   if (hits.size) announce([...hits.values()], now);
@@ -1502,7 +1677,7 @@ function schedule() {
   clearTimeout(timer);
   const now = Date.now(); let next = now + 30 * SEC;
   const rep = state.settings.repeatSec;
-  for (const t of state.tasks) {
+  for (const p of audible()) for (const t of p.tasks) {
     if (t.done || !t.due) continue;
     if (t.snoozeUntil > now) { next = Math.min(next, t.snoozeUntil); continue; }
     for (const off of state.settings.offsets) { const at = t.due - off * SEC; if (at > now && !t.notified[off]) next = Math.min(next, at); }
@@ -1549,13 +1724,25 @@ function loadCustomSound() {
 function desktopNotify(title, body) {
   desktop.notify(tr(title), tr(body));                                          // reminders follow the chosen language too
 }
-function announce(tasks, now) {
+// One notification for everything. Another profile is named; one with a PIN does not show what the task is.
+function announce(due, now) {
   playReminderSound();
-  if (tasks.length === 1) desktopNotify('⏰ ' + tasks[0].title, relText(tasks[0], now), tasks[0].id);
-  else {
-    const names = (tasks.length > 3 ? tasks.slice(0, 2) : tasks).map(t => '• ' + t.title);
-    if (tasks.length > 3) names.push(tr(`+${tasks.length - 2} more`));
-    desktopNotify(`⏰ ${tasks.length} tasks need attention`, names.join('\n'), 'multi');
+  const mine = x => x.p.id === state.active, secret = x => !mine(x) && x.p.pin;
+  const who = x => mine(x) ? '' : profileName(x.p) + ': ';
+  due.sort((a, b) => mine(b) - mine(a));
+  if (due.length === 1) {
+    const x = due[0];
+    if (secret(x)) desktopNotify(`⏰ Reminder from ${profileName(x.p)}`, 'A task needs attention');
+    else desktopNotify('⏰ ' + who(x) + x.t.title, relText(x.t, now));
+  } else {
+    const lines = due.filter(x => !secret(x)).map(x => ({ n: 1, text: '• ' + who(x) + x.t.title }));
+    for (const p of new Set(due.filter(secret).map(x => x.p))) {
+      const n = due.filter(x => x.p === p).length;
+      lines.push({ n, text: `• ${profileName(p)}: ` + tr(n === 1 ? 'A task needs attention' : `${n} tasks need attention`) });
+    }
+    const shown = lines.length > 3 ? lines.slice(0, 2) : lines, text = shown.map(l => l.text);
+    if (shown.length < lines.length) text.push(tr(`+${due.length - shown.reduce((a, l) => a + l.n, 0)} more`));
+    desktopNotify(`⏰ ${due.length} tasks need attention`, text.join('\n'));
   }
   const el = document.querySelector('.sec-attn'); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 }
@@ -2190,10 +2377,12 @@ function render() {
   const overdueN = open.filter(t => isOverdue(t, now)).length;
   const soonN = open.filter(t => t.due && t.due > now && t.due - now < DAY).length;
   document.title = attnAll.length ? `(${attnAll.length}) ${appName()}` : appName();
+  renderProfileButton();
   $('cntTasks').textContent = attnAll.length ? `⏰ ${attnAll.length}` : open.length;     // red badge shows even while another tab is open
   $('cntTasks').classList.toggle('alert', attnAll.length > 0); $('cntTasks').title = attnAll.length ? `${attnAll.length} need attention` : '';
   $('cntNotes').textContent = state.notes.length;
-  if (attnAll.length !== lastAttn) { lastAttn = attnAll.length; desktop.setAttention(attnAll.length); }
+  const ringing = audible().reduce((n, p) => n + p.tasks.filter(t => !t.done && needsAttention(t, now)).length, 0);     // for the tray icon
+  if (ringing !== lastAttn) { lastAttn = ringing; desktop.setAttention(ringing); }
 
   if (tab === 'tasks') {
     $('summary').textContent = open.length
@@ -2403,7 +2592,8 @@ $('updForm').addEventListener('submit', e => {
 
 /* ───────────────────────── import / export ───────────────────────── */
 async function exportFile(kind) {
-  const { settings, ...data } = state;
+  const { settings } = state;
+  const data = { v: 2, savedAt: state.savedAt, ...Object.fromEntries(LISTS.map(k => [k, state[k]])) };      // the profile you are in
   const out = { app: 'task-reminder', kind, format: 2, exportedAt: new Date().toISOString() };
   if (kind !== 'settings') out.data = data;
   if (kind !== 'data') out.settings = settings;
@@ -2418,13 +2608,15 @@ function readImport(text) {
   const data = j.data && Array.isArray(j.data.tasks) ? j.data : Array.isArray(j.tasks) ? j : null;
   const settings = j.settings && typeof j.settings === 'object' ? j.settings : null;
   if (!data && !settings) return null;
-  const parsed = parseState(JSON.stringify(Object.assign({ v: 2, tasks: [], notes: [] }, data, { settings: settings || {} })));
-  return parsed && { parsed, data, settings };
+  const { profiles, active, ...own } = data || {};       // of a whole data file, only the first profile is taken
+  const parsed = parseState(JSON.stringify(Object.assign({ v: 2, tasks: [], notes: [] }, own, { settings: settings || {} })));
+  return parsed && { parsed, data, settings, several: Array.isArray(profiles) && profiles.length > 1 };
 }
 function applyImport({ parsed, data, settings }) {
   if (data) Object.assign(state, { tasks: parsed.tasks, notes: parsed.notes, dayColors: parsed.dayColors, holidayEdits: parsed.holidayEdits, held: parsed.held });
   // only what the file really contains: a 1.0 file must not reset the settings that are new in 2.0
   if (settings) for (const key of Object.keys(settings)) if (key in DEFAULTS) state.settings[key] = parsed.settings[key];
+  cur().theme = state.settings.theme;
   save(); applyLang(); applyTheme(); loadCustomSound(); applyScale(); render(); renderChips();
   if ($('settingsDlg').open) fillSettings();
 }
@@ -2432,11 +2624,11 @@ $('importFile').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   const found = readImport(await f.text());
   if (!found) { toast('That file isn’t a Task Reminder backup'); return; }
-  const { parsed, data, settings } = found, n = parsed.tasks.length, m = parsed.notes.length;
+  const { parsed, data, settings, several } = found, n = parsed.tasks.length, m = parsed.notes.length;
   const question = data && settings ? `Replace your tasks, notes and settings with the ones in this file? (tasks: ${n}, notes: ${m})`
     : data ? `Replace your tasks and notes with the ones in this file? (tasks: ${n}, notes: ${m})`
     : 'Replace your settings with the ones in this file?';
-  if (!confirm(tr(question))) return;
+  if (!await ask(question, 'Replace', several ? 'This file has several profiles. Only the first one is imported, into the profile you are in.' : '')) return;
   applyImport(found); toast('Imported');
 });
 $('btnExportAll').addEventListener('click', () => exportFile('all'));
@@ -2447,7 +2639,7 @@ $('btnImport').addEventListener('click', () => $('importFile').click());
 /* ───────────────────────── settings (saved the moment you change something) ───────────────────────── */
 function onOffsetsChanged(old) {
   const now = Date.now();                      // newly added reminder types shouldn't retroactively fire
-  for (const t of state.tasks) if (!t.done && t.due) for (const off of state.settings.offsets)
+  for (const t of state.profiles.flatMap(p => p.tasks)) if (!t.done && t.due) for (const off of state.settings.offsets)
     if (!old.includes(off) && t.due - off * SEC <= now) { if (!t.ack.includes(off)) t.ack.push(off); t.notified[off] = now; }
   save(); drawReminderLists(); render();
 }
@@ -2546,7 +2738,7 @@ function fillSettings() {
   const S = state.settings;
   $('sLang').value = S.lang;
   $('sFit').checked = S.scaleToFit; $('sLogin').checked = S.openAtLogin; $('sTray').checked = S.closeToTray; $('sMin').checked = S.startMinimized;
-  drawThemes(); renderWhatsNew();
+  renderProfileLine(); $('sOthers').checked = cur().remindOthers; drawThemes(); renderWhatsNew();
   $('sDefTime').value = S.defaultTime; drawReminderLists();
   $('sRepeatOn').checked = S.repeatSec > 0; $('sRepeatTime').value = fmtHMS(S.repeatSec || 14400); $('sRepeatTime').disabled = !(S.repeatSec > 0);
   $('sSoundMode').value = S.soundMode; renderSoundStatus();
@@ -2570,7 +2762,7 @@ $('quietAdd').addEventListener('click', () => addHours('quiet'));
 $('allowAdd').addEventListener('click', () => addHours('allow'));
 $('sLang').addEventListener('change', () => {                 // saved straight away, in the same file as the tasks and notes
   state.settings.lang = $('sLang').value === 'ar' ? 'ar' : 'en'; save();
-  applyLang(); drawReminderLists(); drawThemes(); renderWhatsNew(); renderSoundStatus(); renderSettingsStatus(); renderUpdate(); renderChips(); render();
+  applyLang(); renderProfileLine(); drawReminderLists(); drawThemes(); renderWhatsNew(); renderSoundStatus(); renderSettingsStatus(); renderUpdate(); renderChips(); render();
 });
 $('settingsDlg').addEventListener('close', () => { stopCustom(); closePop(); });
 $('btnTestNotif').addEventListener('click', () => {                // check that Windows really shows a pop-up
@@ -2640,9 +2832,179 @@ windowsDark.addEventListener('change', () => { if (state.settings.theme === 'sys
 function drawThemes() {
   const box = $('themes'); box.textContent = '';
   for (const [id, name, a, b] of THEMES) box.append(h('button', { type: 'button', class: 'theme-opt', 'data-id': id, 'aria-pressed': String(state.settings.theme === id),
-    onclick: () => { state.settings.theme = id; save(); applyTheme(); drawThemes(); } },
+    onclick: () => { state.settings.theme = cur().theme = id; save(); applyTheme(); drawThemes(); } },
     h('i', { style: `background:linear-gradient(135deg,${a} 50%,${b} 50%)` }), h('span', {}, name)));
 }
+
+/* ───────────────────────── profiles ─────────────────────────
+   Up to five, each with its own tasks, notes, calendar marks and theme. A PIN only keeps the profile from being opened
+   in the app: nothing is encrypted, and only a salted fingerprint of the PIN is stored. */
+const profileName = p => p.name || tr('My profile');
+const nameEl = p => p.name ? h('span', { class: 'n', dir: 'auto' }, p.name) : h('span', { class: 'n' }, 'My profile');
+const pictureOf = p => PICTURES[p.picture] || p.picture;
+const avatar = p => h('img', { class: 'ava', src: pictureOf(p), alt: '' });
+const hex = bytes => [...new Uint8Array(bytes)].map(b => b.toString(16).padStart(2, '0')).join('');
+const fingerprint = async (salt, pin) => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(salt + ':' + pin)));
+async function makePin(pin) { const salt = hex(crypto.getRandomValues(new Uint8Array(16))); return { salt, hash: await fingerprint(salt, pin) }; }
+const pinMatches = async (p, pin) => !!p.pin && await fingerprint(p.pin.salt, pin) === p.pin.hash;
+const goodPin = v => /^\d{4,8}$/.test(v);
+// Digits typed on an Arabic keyboard count the same as 0-9.
+const pinValue = id => $(id).value.replace(/[٠-٩۰-۹]/g, d => String(d.charCodeAt(0) & 15));
+
+let drawnProfile = '';
+function renderProfileButton() {
+  const p = cur(), key = [p.id, p.name, p.picture, LANG].join('|');
+  if (key === drawnProfile) return;
+  drawnProfile = key;
+  $('btnProfile').replaceChildren(avatar(p), nameEl(p));
+}
+function openProfileMenu() {
+  const full = state.profiles.length >= MAX_PROFILES;
+  showPop($('btnProfile'), h('div', { class: 'pop prof-menu', role: 'menu' },
+    state.profiles.map(p => h('button', { type: 'button', role: 'menuitem', 'data-profile': p.id, 'aria-current': String(p.id === state.active), onclick: () => { closePop(); switchTo(p.id); } },
+      avatar(p), nameEl(p), p.pin ? h('span', { title: 'Locked with a PIN' }, '🔒') : null)),
+    h('button', { type: 'button', role: 'menuitem', id: 'addProfile', disabled: full, onclick: () => { closePop(); openProfileDialog(null); } }, full ? 'Up to 5 profiles' : '＋ Add profile')));
+}
+$('btnProfile').addEventListener('click', () => popAnchor === $('btnProfile') ? closePop() : openProfileMenu());
+
+// Nothing half-typed, filtered or undoable may carry over from one profile to another.
+function resetView() {
+  closePop(); hideToast(); $('toastUndo').onclick = null;
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  filters.tasks.sel = []; filters.notes.sel = []; openHistory.clear();
+  for (const id of ['title', 'notes', 'nTitle', 'nBody', 'nSearch', 'dueTime']) $(id).value = '';
+  $('nPin').checked = false; addTags.clear(); nTags.clear(); noteWhen.clear(); dueField.set(''); chip = '7d'; renderChips();
+}
+function activate(id) {
+  unlock(); resetView();
+  state.active = id; state.settings.theme = cur().theme;
+  save(); applyTheme(); render(); tick();                      // tick: whatever was waiting in this profile arrives now, together
+}
+let asking = null, sealed = false;           // asking: whose PIN the screen asks for · sealed: the profile you are in needs it too
+function lockScreen(id) {
+  resetView();
+  const p = profile(id); asking = id;
+  $('lockPic').src = pictureOf(p); $('lockName').replaceChildren(nameEl(p));
+  $('lockPin').value = ''; $('lockError').textContent = '';
+  $('lockCancel').hidden = sealed || id === state.active;
+  $('lockOthers').replaceChildren(...state.profiles.filter(o => o.id !== id).map(o => h('button', { type: 'button', 'data-profile': o.id, onclick: () => switchTo(o.id) }, avatar(o), nameEl(o))));
+  document.body.classList.add('locked'); $('lockScreen').hidden = false; $('lockPin').focus();
+}
+function unlock() { asking = null; sealed = false; document.body.classList.remove('locked'); $('lockScreen').hidden = true; }
+function switchTo(id) {
+  const p = profile(id); if (!p || (id === state.active && !asking)) return;
+  if (id === state.active && !sealed) { unlock(); render(); return; }          // back to the one that is already open
+  if (p.pin) lockScreen(id); else activate(id);
+}
+const lockIfProtected = () => { if (cur().pin) { sealed = true; lockScreen(state.active); } };
+$('lockForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = asking, p = profile(id); if (!p) return;
+  if (!await pinMatches(p, pinValue('lockPin'))) { $('lockError').textContent = 'Wrong PIN'; $('lockPin').value = ''; $('lockPin').focus(); return; }
+  if (asking !== id) return;
+  if (id === state.active) { unlock(); render(); } else activate(id);
+});
+$('lockCancel').addEventListener('click', () => { unlock(); render(); });
+
+function ask(question, yes, note = '') {
+  $('askText').textContent = question; $('askNote').textContent = note; $('askNote').hidden = !note; $('askYes').textContent = yes;
+  const dlg = $('askDlg'); dlg.returnValue = ''; dlg.showModal();
+  return new Promise(res => dlg.addEventListener('close', () => res(dlg.returnValue === 'yes'), { once: true }));
+}
+
+/* add / edit */
+let editingProfile = null, chosenPicture = 'a1', ownPicture = '';
+function drawPictures() {
+  const all = [...Object.keys(PICTURES), ...(ownPicture ? [ownPicture] : [])];
+  $('pPics').replaceChildren(...all.map((v, i) => h('button', { type: 'button', 'data-picture': PICTURES[v] ? v : 'own', 'aria-pressed': String(v === chosenPicture), 'aria-label': `Picture ${i + 1}`,
+    onclick: () => { chosenPicture = v; drawPictures(); } }, h('img', { class: 'ava', src: PICTURES[v] || v, alt: '' }))));
+}
+function openProfileDialog(id) {
+  if (!id && state.profiles.length >= MAX_PROFILES) return;
+  const p = id ? profile(id) : null; editingProfile = id;
+  const free = Object.keys(PICTURES).find(k => !state.profiles.some(o => o.picture === k)) || 'a1';
+  chosenPicture = p ? p.picture : free; ownPicture = p && !PICTURES[p.picture] ? p.picture : '';
+  $('profTitle').textContent = p ? 'Edit profile' : 'New profile';
+  $('pName').value = p ? profileName(p) : ''; $('pPin').value = ''; $('pPin2').value = '';
+  $('pPinBox').hidden = !!p; $('pDelete').hidden = !p || state.profiles.length < 2;
+  drawPictures(); $('profDlg').showModal(); $('pName').focus();
+}
+$('profForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  let name = $('pName').value.trim();
+  if (!name) { toast('Type a name'); $('pName').focus(); return; }
+  if (editingProfile) {
+    const p = profile(editingProfile); if (!p) return;
+    p.name = !p.name && name === profileName(p) ? '' : name; p.picture = chosenPicture;
+    save(); render(); $('profDlg').close(); if ($('settingsDlg').open) renderProfileLine();
+    return;
+  }
+  const pin = pinValue('pPin');
+  if (pin || $('pPin2').value) {
+    if (!goodPin(pin)) { toast('Use 4 to 8 digits'); $('pPin').focus(); return; }
+    if (pin !== pinValue('pPin2')) { toast('The two PINs are not the same'); $('pPin2').focus(); return; }
+  }
+  const fresh = { id: uid(), name, pin: pin ? await makePin(pin) : null, theme: 'system', remindOthers: false, picture: chosenPicture,
+    tasks: [], notes: [], dayColors: {}, holidayEdits: { added: [], hidden: [] }, held: [] };
+  if (!$('profDlg').open || state.profiles.length >= MAX_PROFILES) return;
+  state.profiles.push(fresh); activate(fresh.id); toast('Profile added');
+});
+$('pCancel').addEventListener('click', () => $('profDlg').close());
+$('pPick').addEventListener('click', () => $('pFile').click());
+$('pFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f), img = new Image();
+  try {
+    img.src = url; await img.decode();
+    const side = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 128);      // see-through parts become white
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 128, 128);      // the middle square
+    ownPicture = chosenPicture = c.toDataURL('image/jpeg', 0.86); drawPictures();         // small, so the data file stays small
+  } catch (err) { toast('That picture can’t be opened. Try another one.'); }
+  URL.revokeObjectURL(url);
+});
+$('pDelete').addEventListener('click', async () => {
+  const p = profile(editingProfile); if (!p || state.profiles.length < 2) return;
+  if (!await ask(`Delete this profile and everything in it? (tasks: ${p.tasks.length}, notes: ${p.notes.length})`, 'Delete profile')) return;
+  state.profiles = state.profiles.filter(o => o !== p);
+  const next = state.profiles[0];
+  resetView(); state.active = next.id; state.settings.theme = next.theme; applyTheme(); save(); render();
+  if (next.pin) lockIfProtected(); else tick();
+  toast('Profile deleted');
+});
+
+/* the profile part of Settings */
+function renderProfileLine() {
+  const p = cur();
+  $('sProfLine').replaceChildren(avatar(p), nameEl(p),
+    h('button', { type: 'button', class: 'ghost', id: 'sProfEdit', onclick: () => openProfileDialog(state.active) }, 'Edit profile…'),
+    h('button', { type: 'button', class: 'ghost', id: 'sPinBtn', onclick: openPinDialog }, p.pin ? 'Change PIN' : 'Add a PIN'));
+}
+$('sOthers').addEventListener('change', () => { cur().remindOthers = $('sOthers').checked; save(); tick(); });
+function openPinDialog() {
+  const has = !!cur().pin;
+  $('pinTitle').textContent = has ? 'Change PIN' : 'Add a PIN';
+  $('pinOldBox').hidden = !has; $('pinRemove').hidden = !has;
+  for (const id of ['pinOld', 'pinNew', 'pinNew2']) $(id).value = '';
+  $('pinDlg').showModal(); $(has ? 'pinOld' : 'pinNew').focus();
+}
+async function oldPinOk() {
+  if (!cur().pin || await pinMatches(cur(), pinValue('pinOld'))) return true;
+  toast('The current PIN is wrong'); $('pinOld').value = ''; $('pinOld').focus(); return false;
+}
+function pinChanged(pin, message) { cur().pin = pin; save(); $('pinDlg').close(); renderProfileLine(); toast(message); }
+$('pinForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const id = state.active, pin = pinValue('pinNew');
+  if (!await oldPinOk()) return;
+  if (!goodPin(pin)) { toast('Use 4 to 8 digits'); $('pinNew').focus(); return; }
+  if (pin !== pinValue('pinNew2')) { toast('The two PINs are not the same'); $('pinNew2').focus(); return; }
+  const made = await makePin(pin);
+  if (state.active === id && $('pinDlg').open) pinChanged(made, 'PIN saved');
+});
+$('pinRemove').addEventListener('click', async () => { if (await oldPinOk() && $('pinDlg').open) pinChanged(null, 'PIN removed'); });
+$('pinCancel').addEventListener('click', () => $('pinDlg').close());
 
 /* ───────────────────────── scale to fit ───────────────────────── */
 let zoom = 1, fitTimer = null;
@@ -2659,6 +3021,7 @@ window.addEventListener('resize', () => { clearTimeout(fitTimer); fitTimer = set
 document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea') && !String(getSelection())) e.preventDefault(); });
 document.addEventListener('keydown', e => { if (e.key === 'F5' || ((e.ctrlKey || e.metaKey) && 'rpfgj'.includes(e.key.toLowerCase()))) e.preventDefault(); });
 desktop.on('tick', () => tick());
+desktop.on('hidden', () => lockIfProtected());                // gone to the tray: ask for the PIN again
 desktop.on('settings-changed', changed => { Object.assign(state.settings, changed); settingsSent = ''; saveSettings(); if ($('settingsDlg').open) fillSettings(); });
 
 applyTheme();
@@ -2666,12 +3029,13 @@ applyLang();
 loadCustomSound();
 applyScale();
 renderChips(); render(); renderBanners();
+lockIfProtected();
 // a first start, a file from 1.0, or a restored copy: write both files straight away
 if (!desktop.data || !desktop.settings || recovered || upgraded) save(); else saveSettings();
 tick();                                       // catch up on anything that came due while the app was closed
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 window.addEventListener('focus', tick);
-$('title').focus();
+if (!asking) $('title').focus();
 await desktop.ready();
 })();
 </script>

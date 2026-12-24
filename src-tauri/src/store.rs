@@ -1,6 +1,6 @@
 //! The two files the app keeps next to its .exe, and the safety copies of them.
 //!
-//!   Task-Reminder-data.json       tasks, notes, day colours, your own holidays
+//!   Task-Reminder-data.json       every profile: tasks, notes, day colours, your own holidays
 //!   Task-Reminder-settings.json   every setting, including your reminder sound
 //!   Task-Reminder-backups/        previous version of each, plus one copy of the data per day (3 weeks)
 
@@ -24,7 +24,7 @@ fn writable(dir: &Path) -> bool {
     ok
 }
 
-/// A data file from 1.0 or 2.0: an object with a list of tasks.
+/// A data file from any version: an object with a list of tasks (since 2.2 that is the first profile's).
 fn is_data(text: &str) -> bool {
     serde_json::from_str::<Value>(text).map(|v| v["tasks"].is_array()).unwrap_or(false)
 }
