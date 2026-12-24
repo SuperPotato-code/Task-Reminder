@@ -1,0 +1,9 @@
+build-log.txt
+Task Reminder/
+node_modules/
+dist/
+_tools/
+target/
+dev-data/
+Task-Reminder-data*.json
+Task-Reminder-settings*.json

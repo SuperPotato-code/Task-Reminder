@@ -1,0 +1,2191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task Reminder</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232f5bea'/%3E%3Cpath d='M18 33l9 9 19-21' fill='none' stroke='white' stroke-width='7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#f4f5f7; --card:#ffffff; --text:#1c2024; --muted:#667085; --line:#e4e7ec;
+  --accent:#2f5bea; --accent-ink:#ffffff; --accent-soft:#eaf0ff;
+  --danger:#d92d20; --danger-bg:#fdecea;
+  --warn:#b54708; --warn-bg:#fff4e5;
+  --ok:#067647; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
+  --wk:#7a4fd6;                       /* Friday + Saturday */
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#111317; --card:#1a1d23; --text:#e8eaed; --muted:#9aa3b2; --line:#2a2f38;
+    --accent:#7c97ff; --accent-ink:#0b1020; --accent-soft:#1d2540;
+    --danger:#ff6b60; --danger-bg:#2e1614;
+    --warn:#f5a54a; --warn-bg:#2b2010;
+    --ok:#47cd89; --shadow:none;
+    --wk:#a98bff;
+  }
+}
+*{box-sizing:border-box}
+html{color-scheme:light dark}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+.wrap.wide{max-width:1040px}                 /* the Calendar tab gets more room */
+header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:18px}
+h1{font-size:26px;margin:0;letter-spacing:-.01em}
+.sub{margin:2px 0 0;color:var(--muted)}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.icon-btn{background:transparent;border:1px solid var(--line);border-radius:10px;width:38px;height:38px;font-size:18px;line-height:1;color:var(--muted)}
+.icon-btn:hover{background:var(--card);color:var(--text)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}
+
+/* tabs */
+.tabs{display:flex;gap:4px;padding:4px;background:var(--line);border-radius:12px;margin-bottom:16px}
+.tab{flex:1;background:transparent;border:0;border-radius:9px;padding:8px 12px;font-weight:600;color:var(--muted);display:flex;gap:8px;justify-content:center;align-items:center}
+.tab .count{background:var(--bg);border-radius:999px;padding:0 8px;font-size:12px;color:var(--muted)}
+.tab .count.alert{background:var(--danger);color:#fff;font-weight:700}
+.tab[aria-selected=true]{background:var(--card);color:var(--text);box-shadow:var(--shadow)}
+.tab:not([aria-selected=true]):hover{color:var(--text)}
+
+/* forms */
+#addForm,#noteForm{padding:14px;display:grid;gap:10px;margin-bottom:22px}
+input[type=text],input[type=datetime-local],input[type=time],input[type=number],select,textarea{
+  font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;width:100%}
+input::placeholder,textarea::placeholder{color:var(--muted);opacity:.85}
+#title{font-size:17px;padding:11px 12px}
+textarea{resize:vertical;min-height:72px}
+input.bad{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger)}
+.deadline-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lbl{color:var(--muted);font-size:13px;min-width:62px}
+#chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13.5px;color:var(--muted)}
+.chip:hover{color:var(--text);border-color:var(--muted)}
+.chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.add-foot,.note-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#duePreview{color:var(--muted);font-size:13.5px}
+.primary{background:var(--accent);color:var(--accent-ink);border:0;border-radius:10px;padding:9px 18px;font-weight:600}
+.primary:hover{filter:brightness(1.08)}
+.ghost{background:transparent;border:1px solid var(--line);border-radius:10px;padding:8px 14px}
+.ghost:hover{background:var(--bg)}
+.due-custom{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.datefield{display:flex;gap:6px;flex:1;min-width:190px}
+.cal-btn{flex:none;width:40px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.cal-btn:hover{border-color:var(--muted)}
+.when{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.when .pair{display:flex;gap:8px;align-items:center;flex:1 1 340px;min-width:0}
+.when .datefield{flex:1 1 0;min-width:0}
+.when .arrow{color:var(--muted);font-weight:700}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}
+.seg button{background:var(--bg);border:0;padding:8px 13px;color:var(--muted);font-weight:600;font-size:13.5px}
+.seg button+button{border-inline-start:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+.timefield{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
+.timefield input{width:auto}
+.note-foot label{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:14px}
+
+/* banners */
+.banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;
+  padding:11px 14px;border-radius:12px;margin-bottom:12px;background:var(--accent-soft);border:1px solid var(--line)}
+.banner.warn{background:var(--warn-bg);color:var(--warn)}
+.banner.bad{background:var(--danger-bg);color:var(--danger)}
+.banner button{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:5px 12px;font-size:13.5px}
+
+/* sections */
+section{margin-bottom:24px}
+.sec-h{display:flex;align-items:center;gap:8px;margin:0 2px 8px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.sec-h .count{background:var(--line);color:var(--text);border-radius:999px;padding:0 8px;font-size:12px;letter-spacing:0}
+.sec-attn .sec-h{color:var(--danger)}
+.sec-attn .sec-h .count{background:var(--danger);color:#fff}
+.list{display:grid;gap:8px}
+
+/* task rows */
+.row{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:start;padding:12px;padding-inline-start:14px;
+  background:var(--card);border:1px solid var(--line);border-inline-start:4px solid var(--line);border-radius:12px;box-shadow:var(--shadow)}
+.row.overdue{border-inline-start-color:var(--danger)}
+.row.soon{border-inline-start-color:#f79009}
+.row.attn{background:var(--danger-bg)}
+.row.attn.soon{background:var(--warn-bg)}
+.check{width:26px;height:26px;margin-top:1px;border-radius:50%;border:2px solid var(--muted);background:transparent;
+  color:transparent;display:grid;place-items:center;font-size:15px;line-height:1;padding:0}
+.check:hover{border-color:var(--ok);color:var(--ok)}
+.check.checked{background:var(--ok);border-color:var(--ok);color:#fff}
+.body{min-width:0}
+.t-title{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+.t-notes{color:var(--muted);font-size:13.5px;margin-top:1px;overflow-wrap:anywhere;white-space:pre-wrap}
+.meta{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:6px;font-size:13px;color:var(--muted)}
+.pill{border-radius:999px;padding:1px 10px;font-weight:600;font-size:12.5px;background:var(--accent-soft);color:var(--accent)}
+.pill.overdue{background:var(--danger);color:#fff}
+.pill.soon{background:var(--warn);color:#fff}
+@media (prefers-color-scheme:dark){ .pill.soon{color:#1a1205} .pill.overdue{color:#1a0705} }
+.actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.actions button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 11px;font-size:13px}
+.actions button:hover{border-color:var(--muted)}
+.actions button.main{background:var(--text);color:var(--bg);border-color:var(--text);font-weight:600}
+.tools{display:flex;gap:2px}
+.tools button{background:transparent;border:0;border-radius:8px;width:32px;height:32px;color:var(--muted);font-size:15px}
+.tools button:hover{background:var(--bg);color:var(--text)}
+.row.isdone .t-title{text-decoration:line-through;color:var(--muted);font-weight:500}
+.empty{text-align:center;color:var(--muted);padding:34px 10px}
+
+/* tags */
+.tagbox{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:5px 8px;min-height:40px}
+.tagbox:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.tagbox input{flex:1 1 120px;min-width:90px;width:auto;border:0;background:transparent;padding:4px 2px;border-radius:0}
+.tagbox input:focus-visible{outline:none}
+.tag{--tc:#7d8590;display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:1px 10px;font:inherit;font-size:12.5px;font-weight:600;line-height:1.55;
+  color:var(--text);background:color-mix(in srgb,var(--tc) 20%,var(--card));border:1px solid color-mix(in srgb,var(--tc) 55%,var(--line));white-space:nowrap;max-width:100%}
+button.tag{cursor:pointer}
+button.tag:hover{background:color-mix(in srgb,var(--tc) 34%,var(--card))}
+.tag.on,button.tag.on:hover{background:var(--tc);border-color:var(--tc);color:#fff}
+.tag .x{background:none;border:0;padding:0;color:var(--muted);font-size:15px;line-height:1;cursor:pointer}
+.tag .x:hover{color:var(--danger)}
+.tag .n{opacity:.7;font-weight:500;font-size:11.5px}
+.tag.on .n{opacity:.9}
+.tagrow{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.tag-sug{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-top:7px;font-size:12.5px;color:var(--muted)}
+.tag-sug:empty{display:none}
+.tag-sug button.tag{font-weight:500}
+.filterbar{margin-bottom:14px;padding:10px 12px;display:grid;gap:8px}
+.fb-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fb-lbl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-inline-end:2px}
+.fb-note{font-size:13px;color:var(--muted)}
+.fb-note.warn{color:var(--warn);font-weight:600}
+.fb-row .ghost{padding:3px 11px;font-size:12.5px;margin-inline-start:auto}
+.seg.small button{padding:3px 11px;font-size:12.5px}
+details.done-sec summary{cursor:pointer;list-style:none}
+details.done-sec summary::-webkit-details-marker{display:none}
+details.done-sec summary .sec-h::before{content:"▸";transition:transform .15s}
+details.done-sec[open] summary .sec-h::before{transform:rotate(90deg)}
+.done-tools{margin:10px 2px 0}
+
+footer{color:var(--muted);font-size:13px;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:8px}
+footer button{background:none;border:0;color:var(--accent);padding:0;text-decoration:underline;font-size:13px}
+
+/* dialogs */
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);padding:0;width:min(540px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,12,16,.5)}
+dialog form{padding:20px;display:grid;gap:14px}
+dialog h2{margin:0;font-size:19px}
+dialog h3{margin:8px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:12px;border-top:1px solid var(--line)}
+dialog h3:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.field{display:grid;gap:5px}
+.field>span,.field>label{font-size:13px;color:var(--muted)}
+.checks{display:grid;gap:6px}
+.checks label,label.inline{display:flex;gap:9px;align-items:center;color:var(--text);font-size:15px}
+.dlg-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+.hint{color:var(--muted);font-size:13px;margin:0}
+.btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rem-list{display:grid;gap:4px}
+.rem-list label{display:flex;gap:9px;align-items:center;font-size:15px}
+.rem-list .muted{color:var(--muted);font-size:13px}
+.rem-list .x{margin-inline-start:auto;background:transparent;border:0;color:var(--muted);width:28px;height:28px;border-radius:8px}
+.rem-list .x:hover{background:var(--bg);color:var(--danger)}
+.rem-add{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rem-add input{width:120px;font-variant-numeric:tabular-nums}
+.rem-add select{width:auto}
+.vol{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px}
+.vol input{flex:1}
+#toast{position:fixed;inset:auto;margin:0;border:0;overflow:visible;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);
+  padding:10px 16px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:92vw}
+#toast.show{display:flex}
+#toast button{background:none;border:0;color:var(--accent);font-weight:700;padding:0}
+@media (prefers-color-scheme:light){ #toast button{color:#8fb0ff} }
+.flash{animation:flash 1s ease 2}
+@keyframes flash{50%{box-shadow:0 0 0 4px var(--danger)}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none}}
+
+/* manual colour override (status pills keep their own colours) */
+.row.custom,.row.attn.custom,.row.attn.soon.custom{border-inline-start-color:var(--oc);background:color-mix(in srgb,var(--oc) 15%,var(--card))}
+.dot{width:16px;height:16px;border-radius:50%;display:inline-block;vertical-align:middle;border:1px solid rgba(128,128,128,.45);
+  background:conic-gradient(#e5484d,#e5a50a,#30a46c,#3e63dd,#8e4ec6,#e5484d)}
+.dot.set{background:var(--oc)}
+.swpick{display:grid;gap:10px}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sw{width:26px;height:26px;border-radius:50%;border:2px solid transparent;background:var(--c);padding:0;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.sw[aria-pressed=true]{border-color:var(--text);outline:2px solid var(--card);outline-offset:-5px}
+.sw.auto,.sw.rgb{background:conic-gradient(#e5484d,#e5a50a,#30a46c,#3e63dd,#8e4ec6,#e5484d);width:auto;border-radius:999px;padding:0 12px;height:26px;
+  font-size:12.5px;color:#fff;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.sw.rgb{background:linear-gradient(90deg,#ff3b30,#34c759,#0a84ff)}
+.sw.rgb[aria-expanded=true]{outline:2px solid var(--text);outline-offset:1px}
+.rgbp{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.rgb-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.rgb-top .primary{flex:1 1 100%;white-space:nowrap}
+.rgb-top .rgb-hex{flex:1}
+.rgb-prev{width:42px;height:42px;border-radius:10px;border:1px solid rgba(128,128,128,.5);flex:none}
+.rgb-hex{width:auto!important;min-width:0;font-family:ui-monospace,Consolas,monospace;padding:7px 10px!important}
+.rgb-row{display:grid;grid-template-columns:16px 1fr 62px;gap:8px;align-items:center;font-size:13px;color:var(--muted)}
+.rgb-row input[type=number]{padding:5px 8px;width:62px}
+.rgb-rng{-webkit-appearance:none;appearance:none;height:10px;border-radius:999px;border:1px solid rgba(128,128,128,.4);padding:0;background:#888}
+.rgb-rng::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid #333;cursor:pointer}
+.pop{position:fixed;inset:auto;margin:0;z-index:50;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+  box-shadow:0 10px 34px rgba(0,0,0,.3);max-width:310px;max-height:calc(100vh - 16px);overflow:auto}
+
+/* mini calendar popup */
+.mcal{width:268px;padding:10px}
+.mc-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-weight:700}
+.mc-head button{background:transparent;border:0;width:30px;height:30px;border-radius:8px;font-size:17px}
+.mc-head button:hover{background:var(--bg)}
+.mc-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px}
+.mc-dow{font-size:11px;color:var(--muted);text-align:center;padding:2px 0}
+.mc-dow.wk{color:var(--wk);font-weight:700}
+.mc-day{position:relative;height:32px;border:0;border-radius:8px;background:transparent;font-size:13.5px;padding:0}
+.mc-day:hover{background:var(--bg)}
+.mc-day.out{color:var(--muted);opacity:.55}
+.mc-day.wk{background:color-mix(in srgb,var(--wk) 17%,transparent)}
+.mc-day.hol::after{content:"";position:absolute;bottom:3px;left:50%;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:#e5484d}
+.mc-day.hol.rel::after{background:#30a46c}
+.mc-day.today{outline:1px solid var(--accent)}
+.mc-day.sel{background:var(--accent);color:var(--accent-ink);font-weight:700}
+.mc-foot{display:flex;justify-content:space-between;margin-top:8px}
+.mc-foot button{background:transparent;border:0;color:var(--accent);font-size:13px;padding:2px 4px}
+
+/* notes */
+.search{margin-bottom:16px}
+.notes-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;align-items:start}
+.note{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--line);border-radius:12px;padding:10px;padding-inline-start:14px;box-shadow:var(--shadow);min-width:0}
+.note.pinned{border-top-color:var(--accent)}
+.note.custom{border-top-color:var(--oc);background:color-mix(in srgb,var(--oc) 15%,var(--card))}
+.n-head{display:flex;justify-content:space-between;align-items:flex-start;gap:6px}
+.n-title{font-weight:700;font-size:15.5px;overflow-wrap:anywhere;padding-top:3px}
+.n-body{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px;font-size:14.5px}
+.n-meta{margin-top:8px;font-size:12px;color:var(--muted);display:flex;gap:8px;flex-wrap:wrap}
+.n-date{font-weight:600;color:var(--text)}
+.note .tools{margin-inline-start:auto;flex:none}
+.note .tools button{width:28px;height:28px}
+.note .tools button[aria-pressed=false]{opacity:.4}
+.note .tools button[aria-pressed=false]:hover{opacity:1}
+.note .tools button[aria-pressed=true]{background:var(--accent-soft)}
+
+/* calendar */
+.cal-bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.cal-bar select{width:auto;padding:7px 10px}
+.cal-bar .nav{background:var(--card);border:1px solid var(--line);border-radius:10px;width:36px;height:36px;font-size:18px}
+.cal-bar .grow{flex:1}
+.legend{display:flex;gap:6px 14px;flex-wrap:wrap;color:var(--muted);font-size:12.5px;margin-bottom:10px;align-items:center}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:4px;vertical-align:-1px;margin-inline-end:5px;border:1px solid rgba(128,128,128,.5)}
+.legend button{background:none;border:0;color:var(--accent);text-decoration:underline;padding:0;font-size:12.5px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-bottom:14px;position:relative}
+.cal-dow{text-align:center;font-size:13px;color:var(--muted);font-weight:700;padding:4px 0}
+.cal-dow.wk{color:var(--wk);background:color-mix(in srgb,var(--wk) 15%,transparent);border-radius:8px}
+.cal-cell{min-height:106px;border:1px solid var(--line);border-radius:9px;background:var(--card);padding:calc(4px + var(--top,0px)) 5px 4px;text-align:start;
+  display:flex;flex-direction:column;gap:2px;position:relative;min-width:0}   /* overflow stays visible: a note's line reaches across the gap into the next day */
+.cal-cell.out{opacity:.5}
+/* every Friday and Saturday: tinted, with a coloured edge that stays visible even when a holiday / note / day colour fills the cell */
+.cal-cell.weekend{background:color-mix(in srgb,var(--wk) 16%,var(--card));box-shadow:inset 4px 0 0 var(--wk)}
+html[dir=rtl] .cal-cell.weekend{box-shadow:inset -4px 0 0 var(--wk)}
+.cal-cell.weekend .cd-num{color:var(--wk)}
+.cal-cell.hol-national{--dc:#e5484d}
+.cal-cell.hol-religious{--dc:#30a46c}
+.cal-cell.hol-custom{--dc:var(--accent)}
+.cal-cell.hol-national,.cal-cell.hol-religious,.cal-cell.hol-custom{background:color-mix(in srgb,var(--dc) 17%,var(--card));border-color:color-mix(in srgb,var(--dc) 55%,var(--line))}
+.cal-cell.expected{border-style:dashed}
+.cal-cell.custom{background:color-mix(in srgb,var(--oc) 32%,var(--card));border-color:var(--oc)}
+/* several coloured notes cover this day: split the cell between their colours */
+.cal-cell.multi{background:var(--mbg);border-color:color-mix(in srgb,var(--oc) 45%,var(--line))}
+.cal-cell.sel{outline:2px solid var(--accent);outline-offset:1px}
+.cd-num{font-weight:700;font-size:14px;line-height:1;width:24px;height:24px;display:grid;place-items:center}
+.cal-cell.today .cd-num{background:var(--accent);color:var(--accent-ink);border-radius:50%}
+.cd-hol{font-size:11.5px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+/* markers on a day.  Notes with a duration: one thin continuous line along the TOP of the week row.  Tasks: lines along the BOTTOM with the title on them. */
+.cd-foot{margin-top:auto;margin-inline:-2px;margin-bottom:-2px;display:flex;flex-direction:column;gap:3px}
+.mks{display:flex;gap:3px;padding-inline:2px}
+.mk-n,.mk-t{width:7px;height:7px;border-radius:50%}
+.mk-n{background:var(--accent)}
+.mk-t{background:var(--warn)}
+.nbar{align-self:start;background:var(--sc);position:relative;z-index:2;cursor:pointer}       /* one continuous line per note per week, placed on the grid over the day cells */
+.nbar.first{margin-inline-start:4px;border-start-start-radius:5px;border-end-start-radius:5px}
+.nbar.last{margin-inline-end:4px;border-start-end-radius:5px;border-end-end-radius:5px}
+.nlbl{position:absolute;top:3px;inset-inline:4px;height:13px;line-height:13px;padding:0 3px;border-radius:4px;background:var(--accent);color:var(--accent-ink);font-size:9.5px;font-weight:700;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tkl{display:flex;flex-direction:column-reverse;gap:1px}       /* first row sits at the bottom, extra rows stack above it */
+.tkr{display:flex;gap:1px}
+.tkl.r1 .tkr{height:15px}                              /* 1-2 tasks: one row;  3-4 tasks: two thinner rows.  Each line shows (part of) the task's title */
+.tkl.r2 .tkr{height:12px}
+.tk{flex:1;min-width:0;border-radius:3px;background:var(--warn);color:#fff;font-weight:700;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:start}
+.tkl.r1 .tk{font-size:10.5px;line-height:15px}
+.tkl.r2 .tk{font-size:9px;line-height:12px}
+.tk.over{background:var(--danger)}
+.tk.lbl{text-align:center}
+@media (prefers-color-scheme:dark){ .tk{color:#1a1205} .tk.over{color:#1a0705} }
+.cal-detail{padding:14px;display:grid;gap:12px}
+.cd-title{margin:0;font-size:17px}
+.cd-sub{color:var(--muted);font-size:13px}
+.cd-list{display:grid;gap:6px}
+.cd-item{display:flex;gap:8px;align-items:center;font-size:14px;flex-wrap:wrap}
+.badge{font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:var(--accent-soft);color:var(--accent)}
+.badge.exp{background:var(--warn-bg);color:var(--warn)}
+.badge.cus{background:var(--line);color:var(--text)}
+.cd-item .ar{color:var(--muted)}
+.cd-item .x{margin-inline-start:auto;background:transparent;border:0;color:var(--muted);width:26px;height:26px;border-radius:8px}
+.cd-item .x:hover{color:var(--danger);background:var(--bg)}
+.cd-add{display:flex;gap:8px}
+.cd-note{display:flex;gap:8px;align-items:center;cursor:pointer;border-radius:8px;padding:4px 6px;background:var(--bg);border:0;text-align:start;width:100%}
+.cd-note .sq{width:10px;height:10px;border-radius:3px;background:var(--oc,var(--line));flex:none;border:1px solid rgba(128,128,128,.5)}
+.cd-h{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.about{color:var(--muted);font-size:12.5px}
+[hidden]{display:none!important}
+
+/* Arabic: letters must stay joined (no letter-spacing), right-to-left arrows, a slightly roomier line */
+html[lang=ar] *{letter-spacing:0!important}
+html[lang=ar] body{line-height:1.6}
+html[dir=rtl] details.done-sec summary .sec-h::before{content:"◂"}
+html[dir=rtl] details.done-sec[open] summary .sec-h::before{transform:rotate(-90deg)}
+html[dir=rtl] .fb-row .ghost,html[dir=rtl] .rem-list .x,html[dir=rtl] .cd-item .x{margin-inline-start:auto}
+input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Task Reminder</h1>
+      <p class="sub" id="summary">&nbsp;</p>
+    </div>
+    <button class="icon-btn" id="btnSettings" title="Settings" aria-label="Settings">⚙</button>
+  </header>
+
+  <div id="banners"></div>
+
+  <nav class="tabs" role="tablist" aria-label="Panels">
+    <button class="tab" role="tab" id="tabTasks" aria-selected="true">Tasks <span class="count" id="cntTasks">0</span></button>
+    <button class="tab" role="tab" id="tabNotes" aria-selected="false">Notes <span class="count" id="cntNotes">0</span></button>
+    <button class="tab" role="tab" id="tabCal" aria-selected="false">Calendar</button>
+  </nav>
+
+  <!-- ───────── Tasks ───────── -->
+  <div id="panelTasks">
+    <form id="addForm" class="card" autocomplete="off">
+      <input type="text" id="title" dir="auto" maxlength="200" required
+             placeholder="What needs to be done?  e.g. Send the book to Ahmed" aria-label="Task">
+      <input type="text" id="notes" dir="auto" maxlength="500" placeholder="Details (optional)" aria-label="Details">
+      <div id="addTags"></div>
+      <div class="deadline-row">
+        <span class="lbl">Deadline</span>
+        <div id="chips" role="group" aria-label="Deadline"></div>
+      </div>
+      <div id="customDue" hidden>
+        <div class="due-custom">
+          <div class="datefield">
+            <input type="text" id="dueDate" dir="ltr" placeholder="Date  (DD/MM/YYYY)" aria-label="Deadline date">
+            <button type="button" class="cal-btn" id="dueCalBtn" aria-label="Pick a date" title="Pick a date">📅</button>
+          </div>
+          <label class="timefield">Time <input type="time" step="1" id="dueTime" aria-label="Deadline time (optional)"></label>
+        </div>
+        <p class="hint" id="dueTimeHint" style="margin-top:6px"></p>
+      </div>
+      <div class="add-foot">
+        <span id="duePreview"></span>
+        <button class="primary" type="submit">Add task</button>
+      </div>
+    </form>
+    <div id="tasksFilter"></div>
+    <main id="lists"></main>
+  </div>
+
+  <!-- ───────── Notes ───────── -->
+  <div id="panelNotes" hidden>
+    <form id="noteForm" class="card" autocomplete="off">
+      <input type="text" id="nTitle" dir="auto" maxlength="120" placeholder="Title (optional)" aria-label="Note title">
+      <textarea id="nBody" dir="auto" maxlength="20000" placeholder="Write a note…  (Ctrl+Enter to add)" aria-label="Note"></textarea>
+      <div class="when" id="nWhen">
+        <div class="seg" role="group" aria-label="Date or duration">
+          <button type="button" id="nModeDate" aria-pressed="true">Date</button>
+          <button type="button" id="nModeRange" aria-pressed="false">Duration</button>
+        </div>
+        <div class="pair">
+        <div class="datefield">
+          <input type="text" id="nDate" dir="ltr" placeholder="Date (if it exists)" aria-label="Date (optional)">
+          <button type="button" class="cal-btn" id="nDateBtn" aria-label="Pick a date" title="Pick a date">📅</button>
+        </div>
+        <span class="arrow" id="nArrow" hidden>→</span>
+        <div class="datefield" id="nEndWrap" hidden>
+          <input type="text" id="nDateEnd" dir="ltr" placeholder="End date" aria-label="End date">
+          <button type="button" class="cal-btn" id="nDateEndBtn" aria-label="Pick the end date" title="Pick the end date">📅</button>
+        </div>
+        </div>
+      </div>
+      <div id="nTags"></div>
+      <div class="note-foot">
+        <label><input type="checkbox" id="nPin"> 📌 Pin this note</label>
+        <button class="primary" type="submit">Add note</button>
+      </div>
+    </form>
+    <input type="text" id="nSearch" class="search" placeholder="Search notes…" aria-label="Search notes">
+    <div id="notesFilter"></div>
+    <main id="noteLists"></main>
+  </div>
+
+  <!-- ───────── Calendar ───────── -->
+  <div id="panelCal" hidden><div id="calRoot"></div></div>
+
+  <footer>
+    <span id="saveInfo"></span>
+    <span id="backupInfo"></span>
+  </footer>
+</div>
+
+<!-- Edit task -->
+<dialog id="editDlg">
+  <form id="editForm">
+    <h2>Edit task</h2>
+    <label class="field"><span>Task</span><input type="text" id="eTitle" dir="auto" maxlength="200" required></label>
+    <label class="field"><span>Details</span><input type="text" id="eNotes" dir="auto" maxlength="500"></label>
+    <div class="field">
+      <label class="inline"><input type="checkbox" id="eHasDue"> Has a deadline</label>
+      <div class="due-custom">
+        <div class="datefield">
+          <input type="text" id="eDueDate" dir="ltr" placeholder="Date  (DD/MM/YYYY)" aria-label="Deadline date">
+          <button type="button" class="cal-btn" id="eDueCalBtn" aria-label="Pick a date" title="Pick a date">📅</button>
+        </div>
+        <label class="timefield">Time <input type="time" step="1" id="eDueTime" aria-label="Deadline time"></label>
+      </div>
+      <p class="hint">Leave the time empty to use your default deadline time (Settings).</p>
+    </div>
+    <div class="field"><span>Tags</span><div id="eTags"></div></div>
+    <div class="field"><span>Card colour (optional — overdue / due-soon still show in the pill)</span><div id="eColors"></div></div>
+    <div class="dlg-foot">
+      <button type="button" class="ghost" id="eCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Edit note -->
+<dialog id="noteDlg">
+  <form id="noteEditForm">
+    <h2>Edit note</h2>
+    <label class="field"><span>Title</span><input type="text" id="neTitle" dir="auto" maxlength="120"></label>
+    <label class="field"><span>Note</span><textarea id="neBody" dir="auto" rows="8" maxlength="20000"></textarea></label>
+    <div class="field"><span>Date or duration (if it exists)</span>
+      <div class="when" id="neWhen">
+        <div class="seg" role="group" aria-label="Date or duration">
+          <button type="button" id="neModeDate" aria-pressed="true">Date</button>
+          <button type="button" id="neModeRange" aria-pressed="false">Duration</button>
+        </div>
+        <div class="pair">
+        <div class="datefield">
+          <input type="text" id="neDate" dir="ltr" placeholder="Date (if it exists)" aria-label="Date (optional)">
+          <button type="button" class="cal-btn" id="neDateBtn" aria-label="Pick a date" title="Pick a date">📅</button>
+        </div>
+        <span class="arrow" id="neArrow" hidden>→</span>
+        <div class="datefield" id="neEndWrap" hidden>
+          <input type="text" id="neDateEnd" dir="ltr" placeholder="End date" aria-label="End date">
+          <button type="button" class="cal-btn" id="neDateEndBtn" aria-label="Pick the end date" title="Pick the end date">📅</button>
+        </div>
+        </div>
+      </div></div>
+    <div class="field"><span>Tags</span><div id="neTags"></div></div>
+    <div class="checks"><label><input type="checkbox" id="nePin"> 📌 Pinned</label></div>
+    <div class="field"><span>Colour</span><div id="neColors"></div></div>
+    <div class="dlg-foot">
+      <button type="button" class="ghost" id="neCancel">Cancel</button>
+      <button type="submit" class="primary">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings (every change is saved immediately) -->
+<dialog id="settingsDlg">
+  <form method="dialog" id="settingsForm">
+    <h2>Settings</h2>
+
+    <div class="field"><label for="sLang">Language · اللغة</label>
+      <select id="sLang"><option value="en">English</option><option value="ar">العربية</option></select></div>
+
+    <h3>Deadlines</h3>
+    <div class="field"><label for="sDefTime">Default deadline time — used when you pick a day but no time (HH:MM:SS)</label>
+      <input type="time" step="1" id="sDefTime"></div>
+
+    <h3>Remind me before the deadline</h3>
+    <div class="rem-list" id="remBefore"></div>
+
+    <h3>Remind me after the deadline (when overdue)</h3>
+    <div class="rem-list" id="remAfter"></div>
+    <p class="hint" id="remAfterEmpty">No “after” reminders yet — add one below.</p>
+
+    <div class="field"><span>Add your own reminder time (HH:MM:SS — hours can go past 24, e.g. 48:00:00 = 2 days)</span>
+      <div class="rem-add">
+        <input type="text" id="remTime" placeholder="HH:MM:SS" inputmode="numeric" aria-label="Reminder time HH:MM:SS" dir="ltr">
+        <select id="remDir" aria-label="Before or after"><option value="before">before the deadline</option><option value="after">after the deadline</option></select>
+        <button type="button" class="ghost" id="remAdd">Add</button>
+      </div>
+    </div>
+    <div class="field">
+      <label class="inline"><input type="checkbox" id="sRepeatOn"> While overdue, keep reminding me every</label>
+      <div class="rem-add"><input type="text" id="sRepeatTime" placeholder="HH:MM:SS" inputmode="numeric" aria-label="Repeat every HH:MM:SS" dir="ltr"><span class="hint">(HH:MM:SS)</span></div>
+    </div>
+
+    <h3>Reminder sound</h3>
+    <div class="field"><label for="sSoundMode">Sound</label>
+      <select id="sSoundMode">
+        <option value="chime">Chime (long, about 3 seconds)</option>
+        <option value="beep">Short beep</option>
+        <option value="custom">My own audio file (MP3)</option>
+        <option value="off">No sound</option>
+      </select></div>
+    <div class="btn-row">
+      <button type="button" class="ghost" id="btnPickSound">Choose MP3…</button>
+      <button type="button" class="ghost" id="btnRemoveSound" hidden>Remove</button>
+      <button type="button" class="ghost" id="btnTestSound">▶ Test</button>
+      <span class="hint" id="soundName"></span>
+      <input type="file" id="soundFile" accept="audio/mpeg,audio/*,.mp3" hidden>
+    </div>
+    <label class="vol">Volume <input type="range" id="sVolume" min="5" max="100" step="5" aria-label="Volume"><span id="volVal"></span></label>
+
+    <div id="desktopSec" hidden>
+      <h3>Desktop app</h3>
+      <div class="checks">
+        <label><input type="checkbox" id="sLogin"> Start automatically when I sign in to Windows (hidden in the tray)</label>
+        <label><input type="checkbox" id="sTray"> Closing or minimizing the window keeps the app running in the tray</label>
+      </div>
+    </div>
+
+    <h3>Desktop notifications</h3>
+    <p class="hint" id="notifStatus"></p>
+    <div class="btn-row"><button type="button" class="ghost" id="btnNotif">Turn on notifications</button>
+      <button type="button" class="ghost" id="btnTestNotif" hidden>Send a test notification</button></div>
+
+    <h3>Backup</h3>
+    <p class="hint" id="backupIntro">Tasks are saved on this PC automatically and don’t need internet. A backup file adds a second safety net
+      in case the browser’s data is ever cleared.</p>
+    <p class="hint" id="backupStatus"></p>
+    <div class="btn-row">
+      <button type="button" class="ghost" id="btnLink">Auto-save to a file…</button>
+      <button type="button" class="ghost" id="btnExport">Export now</button>
+      <button type="button" class="ghost" id="btnImport">Import…</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+
+    <div class="dlg-foot"><button type="submit" class="primary">Done</button></div>
+  </form>
+</dialog>
+
+<div id="toast" popover="manual" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
+
+<script>
+(() => {
+'use strict';
+
+/* ───────────────────────── constants & helpers ───────────────────────── */
+const KEY = 'taskReminder.v1', KEY_BAK = KEY + '.bak';
+const SEC = 1000, MIN = 60000, HOUR = 3600000, DAY = 86400000;
+const PRESET_BEFORE = [[259200, '3 days before'], [86400, '1 day before'], [3600, '1 hour before'], [0, 'At the deadline']];
+const DEFAULTS = { defaultTime: '17:00:00', offsets: [86400, 0], customOffsets: [], repeatSec: 14400, soundMode: 'chime', soundVolume: 0.8, soundName: '', lang: 'en' };
+const APP_NAME = 'Task Reminder';
+const PALETTE = [['#e5484d', 'Red'], ['#f76b15', 'Orange'], ['#e5a50a', 'Yellow'], ['#30a46c', 'Green'], ['#12a594', 'Teal'],
+                 ['#3e63dd', 'Blue'], ['#8e4ec6', 'Purple'], ['#d6409f', 'Pink'], ['#7d8590', 'Gray']];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const cleanColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c.toLowerCase() : null;
+const desktop = window.desktop || null;       // present only inside the desktop app (tray / own window)
+
+/* ───────────────────────── language: English / العربية ─────────────────────────
+   The choice is saved in state.settings.lang, so it lives in the same file as your tasks and notes.
+   English is what the code and the page are written in; Arabic is applied on top:
+     • tr(text)        – looks a phrase up in AR (exact) or matches it against AR_PAT (phrases with numbers / dates in them)
+     • the page itself – a MutationObserver translates text and title / placeholder / aria-label attributes as they appear
+     • user text       – anything inside an element with dir="auto" (task titles, notes, tags, labels) is never touched
+     • numbers, dates  – formatted at the source: Western digits (0-9), Arabic month and weekday names, Arabic plural forms */
+let LANG = 'en';
+const isAR = () => LANG === 'ar';
+const DATE_LOCALE = () => isAR() ? 'ar-KW-u-ca-gregory-nu-latn' : [];            // [] = this PC's own language, as before
+const MONTHS_AR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+const DOW_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+const DOW_AR_SHORT = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+const monthName = i => isAR() ? MONTHS_AR[i] : MONTHS[i];
+const dowNames = () => isAR() ? DOW_AR : DOW;
+const dowShort = () => isAR() ? DOW_AR_SHORT : DOW.map(n => n.slice(0, 2));
+const appName = () => isAR() ? 'مذكّر المهام' : APP_NAME;
+// Arabic counted nouns: 1 → the bare word, 2 → dual, 3–10 → plural, 11+ → singular form
+const arN = (n, f) => n === 1 ? f[0] : n === 2 ? f[1] : (n >= 3 && n <= 10) ? `${n} ${f[2]}` : `${n} ${f[3]}`;
+const AR_UNIT = { d: ['يوم', 'يومين', 'أيام', 'يومًا'], h: ['ساعة', 'ساعتين', 'ساعات', 'ساعة'], m: ['دقيقة', 'دقيقتين', 'دقائق', 'دقيقة'], s: ['ثانية', 'ثانيتين', 'ثوانٍ', 'ثانية'] };
+const AR_TASKS = ['مهمة واحدة', 'مهمتان', 'مهام', 'مهمة'], AR_NOTES = ['ملاحظة واحدة', 'ملاحظتان', 'ملاحظات', 'ملاحظة'];
+const AR_DAYS = AR_UNIT.d;
+const wordOf = w => w === 'task' ? 'المهام' : 'الملاحظات';
+
+const AR = {
+  // ── page ──
+  'Task Reminder': 'مذكّر المهام', 'Settings': 'الإعدادات', 'Panels': 'اللوحات',
+  'Tasks': 'المهام', 'Notes': 'الملاحظات', 'Calendar': 'التقويم',
+  'Deadline': 'الموعد النهائي', 'Time': 'الوقت', 'Add task': 'إضافة مهمة', 'Date': 'التاريخ', 'Duration': 'المدة',
+  '📌 Pin this note': '📌 تثبيت هذه الملاحظة', 'Add note': 'إضافة ملاحظة',
+  'Edit task': 'تعديل المهمة', 'Task': 'المهمة', 'Details': 'التفاصيل', 'Has a deadline': 'لها موعد نهائي',
+  'Leave the time empty to use your default deadline time (Settings).': 'اترك الوقت فارغًا لاستخدام وقت الموعد النهائي الافتراضي (من الإعدادات).',
+  'Tags': 'الوسوم', 'Card colour (optional — overdue / due-soon still show in the pill)': 'لون البطاقة (اختياري — حالة التأخر أو قرب الموعد تظهر دائمًا في الشارة)',
+  'Cancel': 'إلغاء', 'Save': 'حفظ', 'Edit note': 'تعديل الملاحظة', 'Title': 'العنوان', 'Note': 'الملاحظة',
+  'Date or duration (if it exists)': 'التاريخ أو المدة (إن وُجدت)', '📌 Pinned': '📌 مثبّتة', 'Colour': 'اللون',
+  'Deadlines': 'المواعيد النهائية',
+  'Default deadline time — used when you pick a day but no time (HH:MM:SS)': 'وقت الموعد النهائي الافتراضي — يُستخدم عند اختيار يوم بدون وقت (ساعة:دقيقة:ثانية)',
+  'Remind me before the deadline': 'ذكّرني قبل الموعد النهائي', 'Remind me after the deadline (when overdue)': 'ذكّرني بعد الموعد النهائي (عند التأخر)',
+  'No “after” reminders yet — add one below.': 'لا توجد تذكيرات «بعد» الموعد حتى الآن — أضف واحدًا أدناه.',
+  'Add your own reminder time (HH:MM:SS — hours can go past 24, e.g. 48:00:00 = 2 days)': 'أضف وقت تذكير خاصًا بك (ساعة:دقيقة:ثانية — يمكن أن تتجاوز الساعات 24، مثلًا 48:00:00 = يومان)',
+  'before the deadline': 'قبل الموعد النهائي', 'after the deadline': 'بعد الموعد النهائي', 'Add': 'إضافة',
+  'While overdue, keep reminding me every': 'أثناء التأخر، استمر في تذكيري كل', '(HH:MM:SS)': '(ساعة:دقيقة:ثانية)',
+  'Reminder sound': 'صوت التذكير', 'Sound': 'الصوت', 'Chime (long, about 3 seconds)': 'رنين (طويل، نحو 3 ثوانٍ)', 'Short beep': 'صفير قصير',
+  'My own audio file (MP3)': 'ملف صوتي خاص بي (MP3)', 'No sound': 'بدون صوت', 'Choose MP3…': 'اختيار ملف MP3…', 'Remove': 'إزالة', '▶ Test': '▶ تجربة', 'Volume': 'مستوى الصوت',
+  'Desktop app': 'تطبيق سطح المكتب',
+  'Start automatically when I sign in to Windows (hidden in the tray)': 'التشغيل تلقائيًا عند تسجيل الدخول إلى ويندوز (مخفيًا في الأيقونات)',
+  'Closing or minimizing the window keeps the app running in the tray': 'إغلاق النافذة أو تصغيرها يُبقي التطبيق يعمل في منطقة الأيقونات',
+  'Desktop notifications': 'إشعارات سطح المكتب', 'Turn on notifications': 'تفعيل الإشعارات', 'Backup': 'النسخ الاحتياطي',
+  'Tasks are saved on this PC automatically and don’t need internet. A backup file adds a second safety net in case the browser’s data is ever cleared.': 'تُحفظ المهام على هذا الجهاز تلقائيًا ولا تحتاج إلى إنترنت. يضيف ملف النسخ الاحتياطي شبكة أمان ثانية في حال مُسحت بيانات المتصفح.',
+  'Auto-save to a file…': 'حفظ تلقائي في ملف…', 'Export now': 'تصدير الآن', 'Import…': 'استيراد…', 'Done': 'تم', 'Undo': 'تراجع',
+  'Language · اللغة': 'اللغة · Language',
+  // placeholders & labels
+  'What needs to be done? e.g. Send the book to Ahmed': 'ما المطلوب؟ مثال: إرسال الكتاب إلى أحمد',
+  'Details (optional)': 'التفاصيل (اختياري)', 'Date (DD/MM/YYYY)': 'التاريخ (يوم/شهر/سنة)', 'Deadline date': 'تاريخ الموعد النهائي', 'Pick a date': 'اختيار تاريخ',
+  'Deadline time (optional)': 'وقت الموعد النهائي (اختياري)', 'Deadline time': 'وقت الموعد النهائي', 'Title (optional)': 'العنوان (اختياري)', 'Note title': 'عنوان الملاحظة',
+  'Write a note… (Ctrl+Enter to add)': 'اكتب ملاحظة… (للإضافة: Ctrl+Enter)', 'Date or duration': 'التاريخ أو المدة', 'Date (if it exists)': 'التاريخ (إن وُجد)',
+  'Date (optional)': 'التاريخ (اختياري)', 'End date': 'تاريخ النهاية', 'Pick the end date': 'اختيار تاريخ النهاية', 'Search notes…': 'بحث في الملاحظات…', 'Search notes': 'بحث في الملاحظات',
+  'HH:MM:SS': 'ساعة:دقيقة:ثانية', 'Reminder time HH:MM:SS': 'وقت التذكير (ساعة:دقيقة:ثانية)', 'Before or after': 'قبل أو بعد', 'Repeat every HH:MM:SS': 'كرّر كل (ساعة:دقيقة:ثانية)',
+  // reminder presets & colours
+  '3 days before': 'قبل 3 أيام', '1 day before': 'قبل يوم', '1 hour before': 'قبل ساعة', 'At the deadline': 'عند الموعد النهائي',
+  'Red': 'أحمر', 'Orange': 'برتقالي', 'Yellow': 'أصفر', 'Green': 'أخضر', 'Teal': 'فيروزي', 'Blue': 'أزرق', 'Purple': 'بنفسجي', 'Pink': 'وردي', 'Gray': 'رمادي',
+  'Automatic colour': 'لون تلقائي', 'Auto': 'تلقائي', 'Custom colour': 'لون مخصص', 'Mix your own colour (RGB)': 'اصنع لونك الخاص (RGB)', 'RGB': 'RGB',
+  'Hex colour': 'رمز اللون (Hex)', '(red/green/blue)': '(أحمر/أخضر/أزرق)', 'Use this colour': 'استخدام هذا اللون', 'Choose a colour': 'اختيار لون',
+  // toasts & messages
+  'Marked as done': 'تم وضع علامة منجزة', 'Task deleted': 'تم حذف المهمة', 'Note deleted': 'تم حذف الملاحظة', 'Note added': 'تمت إضافة الملاحظة',
+  'Notifications are on': 'الإشعارات مفعّلة', 'You will be reminded here about your deadlines.': 'ستصلك هنا تذكيرات بمواعيدك النهائية.',
+  'Auto-backup is on': 'النسخ الاحتياطي التلقائي مفعّل', 'Could not set up the backup file': 'تعذّر إعداد ملف النسخ الاحتياطي', 'Could not reach the backup file': 'تعذّر الوصول إلى ملف النسخ الاحتياطي',
+  'This browser can’t auto-save to a file. Use “Export now” instead.': 'لا يدعم هذا المتصفح الحفظ التلقائي في ملف. استخدم «تصدير الآن» بدلًا من ذلك.',
+  'That file isn’t a Task Reminder backup': 'هذا الملف ليس نسخة احتياطية من مذكّر المهام', 'Backup imported': 'تم استيراد النسخة الاحتياطية',
+  'Use the format HH:MM:SS — for example 02:30:00': 'استخدم الصيغة ساعة:دقيقة:ثانية — مثال: 02:30:00', '“At the deadline” is already in the list above': '«عند الموعد النهائي» موجود بالفعل في القائمة أعلاه',
+  'No file chosen yet': 'لم يُختر ملف بعد', 'Change MP3…': 'تغيير ملف MP3…', 'Audio file removed — using the chime': 'تمت إزالة الملف الصوتي — سيُستخدم الرنين',
+  'That file is too big (max 3 MB). Pick a short MP3.': 'هذا الملف كبير جدًا (الحد الأقصى 3 ميغابايت). اختر ملف MP3 قصيرًا.',
+  'That file can’t be played. Try a different MP3.': 'تعذّر تشغيل هذا الملف. جرّب ملف MP3 آخر.', 'Could not save the audio file in this browser': 'تعذّر حفظ الملف الصوتي في هذا المتصفح',
+  'Saved — only the first 30 seconds will play': 'تم الحفظ — سيُشغَّل أول 30 ثانية فقط', 'Audio saved': 'تم حفظ الملف الصوتي',
+  'Handled by the app — reminders appear as normal Windows notifications, even while the window is hidden in the tray.': 'يتولى التطبيق ذلك — تظهر التذكيرات كإشعارات ويندوز عادية حتى أثناء إخفاء النافذة.',
+  'Your tasks, notes and settings are saved in the file shown below, with a copy of the previous version and one copy per day for 3 weeks (the Task-Reminder-backups folder beside it). No internet needed. Moving over from the browser version? Use Export there, then Import here.': 'تُحفظ مهامك وملاحظاتك وإعداداتك في الملف الموضح أدناه، مع نسخة من الإصدار السابق ونسخة يومية لمدة 3 أسابيع (في مجلد Task-Reminder-backups بجانبه). لا حاجة إلى إنترنت. هل تنتقل من نسخة المتصفح؟ استخدم «تصدير» هناك ثم «استيراد» هنا.',
+  'Not supported by this browser. In-app alerts and the sound still work.': 'غير مدعوم في هذا المتصفح. تبقى التنبيهات داخل التطبيق والصوت تعمل.',
+  'On.': 'مفعّلة.', 'Off.': 'متوقفة.', 'Blocked. Click the lock icon in the address bar and allow notifications for this page.': 'محظورة. اضغط أيقونة القفل في شريط العنوان واسمح بالإشعارات لهذه الصفحة.',
+  'No auto-backup file set up yet.': 'لم يُعدّ ملف نسخ احتياطي تلقائي بعد.', 'Auto-backup to a file needs Chrome or Edge. You can still use Export.': 'يتطلب النسخ الاحتياطي التلقائي إلى ملف متصفح Chrome أو Edge. ما زال بإمكانك استخدام التصدير.',
+  // calendar
+  'Previous month': 'الشهر السابق', 'Next month': 'الشهر التالي', 'Month': 'الشهر', 'Year': 'السنة', 'Today': 'اليوم', 'Clear': 'مسح', '‹': '›', '›': '‹', '→': '←',
+  'Start date': 'تاريخ البداية', 'Choose the start date of the duration': 'اختر تاريخ بداية المدة', 'Choose the end date of the duration': 'اختر تاريخ نهاية المدة',
+  'That date isn’t valid — try 16/12/2026 or pick from the calendar': 'هذا التاريخ غير صالح — جرّب 16/12/2026 أو اخترْه من التقويم',
+  'The end date isn’t valid — try 16/12/2026 or pick from the calendar': 'تاريخ النهاية غير صالح — جرّب 16/12/2026 أو اخترْه من التقويم',
+  'The end date is before the start date': 'تاريخ النهاية قبل تاريخ البداية',
+  'Type a date like 16/12/2026, or pick one from the calendar': 'اكتب تاريخًا مثل 16/12/2026، أو اخترْه من التقويم',
+  'National': 'وطنية', 'Religious': 'دينية', 'Expected (not announced yet)': 'متوقعة (لم تُعلن بعد)', 'Weekend (Fri–Sat)': 'عطلة نهاية الأسبوع (الجمعة–السبت)',
+  'Overlapping notes': 'ملاحظات متداخلة', 'Task due (line at the bottom)': 'موعد مهمة (خط في أسفل اليوم)', 'Note with a duration (line on top)': 'ملاحظة بمدة (خط في أعلى اليوم)', 'Weekend in Kuwait (Friday–Saturday)': 'عطلة نهاية الأسبوع في الكويت (الجمعة–السبت)',
+  'Holidays & labels': 'الإجازات والتسميات', 'Official': 'رسمية', 'Official (fixed)': 'رسمية (ثابتة)', 'Expected': 'متوقعة', 'Custom': 'مخصصة',
+  'Delete label': 'حذف التسمية', 'Hide this holiday': 'إخفاء هذه الإجازة', 'Hide holiday': 'إخفاء الإجازة', 'Delete': 'حذف', 'No holiday on this day.': 'لا توجد إجازة في هذا اليوم.',
+  'Add a holiday or label for this day…': 'أضف إجازة أو تسمية لهذا اليوم…', 'Add a holiday or label': 'إضافة إجازة أو تسمية', '(empty note)': '(ملاحظة فارغة)', '＋ Add a note for this day': '＋ إضافة ملاحظة لهذا اليوم',
+  'Kuwait has no single published holiday file: the Civil Service Commission and the Cabinet announce each holiday separately. 2026 shows what was announced; later Islamic holidays are calculated and marked “Expected” until announced. Hide or add anything above to match the latest announcement.': 'لا يوجد ملف رسمي واحد منشور لإجازات الكويت: يُصدر ديوان الخدمة المدنية ومجلس الوزراء إعلانًا منفصلًا لكل إجازة. يعرض عام 2026 ما أُعلن فعلًا؛ أما الإجازات الإسلامية اللاحقة فهي محسوبة وموسومة «متوقعة» إلى أن تُعلن. أخفِ أو أضف ما تشاء أعلاه ليوافق آخر إعلان.',
+  'CSC announcement.': 'إعلان ديوان الخدمة المدنية.',
+  'CSC: observed Sunday 18 Jan (the occasion itself fell on Fri 16 Jan).': 'ديوان الخدمة المدنية: تُعطَّل الإجازة يوم الأحد 18 يناير (وقعت المناسبة نفسها يوم الجمعة 16 يناير).',
+  'CSC circular 6/2026 (Ramadan completed 30 days).': 'تعميم ديوان الخدمة المدنية 6/2026 (أتمّ رمضان 30 يومًا).',
+  'CSC circular 6/2026.': 'تعميم ديوان الخدمة المدنية 6/2026.', 'CSC circular 6/2026; work resumed Tue 24 Mar.': 'تعميم ديوان الخدمة المدنية 6/2026؛ استؤنف العمل الثلاثاء 24 مارس.',
+  'Cabinet decision: holiday 26–31 May.': 'قرار مجلس الوزراء: إجازة من 26 إلى 31 مايو.', 'Cabinet decision.': 'قرار مجلس الوزراء.', 'Cabinet decision; work resumed Mon 1 Jun.': 'قرار مجلس الوزراء؛ استؤنف العمل الاثنين 1 يونيو.',
+  'Cabinet decision / CSC circular.': 'قرار مجلس الوزراء / تعميم ديوان الخدمة المدنية.', 'Cabinet / CSC: observed Thursday 27 Aug.': 'مجلس الوزراء / ديوان الخدمة المدنية: تُعطَّل الإجازة يوم الخميس 27 أغسطس.',
+  'Expected. The Cabinet sometimes moves it to a nearby Thursday/Sunday.': 'متوقعة. يقوم مجلس الوزراء أحيانًا بنقلها إلى يوم خميس أو أحد قريب.', 'Expected — depends on moon sighting.': 'متوقعة — تعتمد على رؤية الهلال.', 'Fixed national date.': 'تاريخ وطني ثابت.',
+  // tasks & notes lists
+  'Untagged': 'بدون وسم', 'Filter by tag': 'تصفية بالوسم', 'Clear filter': 'إلغاء التصفية', 'Show items with': 'عرض العناصر التي تحمل', 'Match any or all of the selected tags': 'مطابقة أي وسم محدد أو كل الوسوم المحددة',
+  'Any selected tag': 'أي وسم محدد', 'All selected tags': 'كل الوسوم المحددة', 'Stop filtering by this tag': 'إيقاف التصفية بهذا الوسم', 'Show only items with this tag': 'عرض العناصر ذات هذا الوسم فقط',
+  'Add tags… (Enter or comma)': 'أضف وسومًا… (Enter أو فاصلة)', 'Add a tag': 'إضافة وسم', 'Remove this tag': 'إزالة هذا الوسم', 'Matching:': 'المطابقة:', 'Your tags:': 'وسومك:',
+  'Mark as not done': 'إلغاء علامة الإنجاز', 'Mark as done': 'وضع علامة منجزة', 'No deadline': 'بلا موعد نهائي', 'Got it': 'حسنًا', 'Snooze 1 h': 'تأجيل ساعة', 'Snooze to tomorrow': 'تأجيل إلى الغد',
+  'Edit': 'تعديل', 'Unpin': 'إلغاء التثبيت', 'Pin to top': 'تثبيت في الأعلى', 'Other notes': 'ملاحظات أخرى',
+  'No notes yet. Jot something down above — pin the ones you want to keep on top.': 'لا توجد ملاحظات بعد. دوّن شيئًا في الأعلى — وثبّت المهم منها ليبقى في الأعلى.',
+  'No notes match your search or the selected tags.': 'لا توجد ملاحظات تطابق بحثك أو الوسوم المحددة.', 'No notes yet': 'لا توجد ملاحظات بعد',
+  'No tasks yet. Type one above, pick a deadline (for example “In 1 week”) and press Add task.': 'لا توجد مهام بعد. اكتب مهمة في الأعلى، واختر موعدًا نهائيًا (مثلًا «بعد أسبوع») ثم اضغط «إضافة مهمة».',
+  'No tasks have the selected tags.': 'لا توجد مهام بالوسوم المحددة.', 'Needs attention': 'تحتاج إلى انتباه', 'Coming up': 'القادمة', 'Completed': 'المنجزة', 'Clear completed': 'مسح المنجزة',
+  'Nothing pending': 'لا شيء معلّق', 'Kuwait calendar': 'التقويم الكويتي',
+  'In 3 days': 'بعد 3 أيام', 'In 1 week': 'بعد أسبوع', 'In 2 weeks': 'بعد أسبوعين', 'Pick date…': 'اختيار تاريخ…', 'weekend': 'عطلة نهاية الأسبوع',
+  'Added': 'تمت الإضافة',
+  // footer & banners
+  '⚠ NOT saved — the data file cannot be written': '⚠ لم يتم الحفظ — تعذّرت الكتابة في ملف البيانات',
+  '⚠ Browser storage is blocked — tasks are NOT being saved': '⚠ تخزين المتصفح محظور — المهام لا تُحفظ',
+  '⚠ Backup file could not be written': '⚠ تعذّرت الكتابة في ملف النسخ الاحتياطي', 'Set up an auto-backup file': 'إعداد ملف نسخ احتياطي تلقائي',
+  'This browser is blocking local storage, so tasks cannot be saved here. Set up a backup file or use a normal (non-private) window.': 'يحظر هذا المتصفح التخزين المحلي، لذلك لا يمكن حفظ المهام هنا. أعدّ ملف نسخ احتياطي أو استخدم نافذة عادية (غير خاصة).',
+  'Your tasks were restored from the automatic safety copy.': 'تمت استعادة مهامك من النسخة الاحتياطية التلقائية.', 'OK': 'حسنًا', 'Restore from backup': 'استعادة من النسخة الاحتياطية',
+  'Turn on desktop notifications so reminders pop up even when this window is in the background.': 'فعّل إشعارات سطح المكتب لتظهر التذكيرات حتى عندما تكون هذه النافذة في الخلفية.', 'Turn on': 'تفعيل',
+  'Language': 'اللغة', 'Send a test notification': 'إرسال إشعار تجريبي',
+  'This is a test. If you can read this pop-up, reminders will appear the same way.': 'هذا اختبار. إن كنت تقرأ هذه النافذة المنبثقة فستظهر التذكيرات بالطريقة نفسها.',
+  'Test notification sent — look near the clock (bottom right of the screen)': 'تم إرسال إشعار تجريبي — انظر قرب الساعة (أسفل الشاشة)', 'Tomorrow': 'غدًا', 'this reminder time': 'وقت التذكير هذا', 'Remove this reminder time': 'إزالة وقت التذكير هذا',
+};
+const AR_PAT = [
+  [/^⏰ (\d+) tasks need attention$/, n => `⏰ ${n} من المهام تحتاج إلى انتباه`],
+  [/^(\d+) need attention$/, n => `${n} تحتاج إلى انتباه`],
+  [/^Snoozed until (.+)$/, d => `تم التأجيل حتى ${d}`],
+  [/^Cleared (\d+) completed$/, n => `تم مسح ${n} من المهام المنجزة`],
+  [/^Show (task|note)s tagged #(.+)$/, (w, t) => `عرض ${wordOf(w)} الموسومة #${t}`],
+  [/^Show (task|note)s without any tag$/, w => `عرض ${wordOf(w)} بدون أي وسم`],
+  [/^Showing (\d+) of (\d+) (task|note)s?$/, (a, b, w) => `عرض ${a} من ${b} من ${wordOf(w)}`],
+  [/^· ⏰ (\d+) needing attention (?:is|are) hidden by this filter$/, n => `· ⏰ ${n} تحتاج إلى انتباه ومخفية بسبب هذه التصفية`],
+  [/^([RGB]) \(red\/green\/blue\)$/, l => `${{ R: 'الأحمر', G: 'الأخضر', B: 'الأزرق' }[l]} (${l})`],
+  [/^([RGB]) value$/, l => `قيمة ${{ R: 'الأحمر', G: 'الأخضر', B: 'الأزرق' }[l]} (${l})`],
+  [/^Remove tag (.+)$/, t => `إزالة الوسم ${t}`],
+  [/^Remove (.+)$/, x => 'إزالة ' + tr(x)],
+  [/^Up to (\d+) tags per card$/, n => `الحد الأقصى ${n} وسمًا لكل بطاقة`],
+  [/^Done (.+)$/, d => `أُنجزت ${d}`],
+  [/^· snoozed until (.+)$/, d => `· مؤجلة حتى ${d}`],
+  [/^Edited (.+)$/, d => `عُدّلت ${d}`],
+  [/^\+(\d+) more$/, n => `+${n} أخرى`],
+  [/^Restore (\d+) hidden holidays?$/, n => `استعادة ${n} من الإجازات المخفية`],
+  [/^Day colour\s*(\(automatic\))?$/, a => 'لون اليوم' + (a ? ' (تلقائي)' : '')],
+  [/^Notes on this day \((\d+)\)$/, n => `ملاحظات هذا اليوم (${n})`],
+  [/^Tasks due this day \((\d+)\)$/, n => `مهام موعدها في هذا اليوم (${n})`],
+  [/^≈ (.+) \(Umm al-Qura; Kuwait may differ by a day\)$/, d => `≈ ${d} (أم القرى؛ قد تختلف الكويت بفارق يوم)`],
+  [/^(\d+) open$/, n => +n === 2 ? 'مهمتان مفتوحتان' : `${arN(+n, AR_TASKS)} مفتوحة`],
+  [/^(\d+) overdue$/, n => `${n} متأخرة`],
+  [/^(\d+) due in the next 24 h$/, n => `${n} موعدها خلال 24 ساعة القادمة`],
+  [/^(\d+) notes?$/, n => arN(+n, AR_NOTES)],
+  [/^(\d+) pinned$/, n => `${n} مثبّتة`],
+  [/^Saved in (.+?)(?: · (\d\d:\d\d))? · works offline$/, (f, t) => `تم الحفظ في ${f}${t ? ' · ' + t : ''} · يعمل بدون إنترنت`],
+  [/^Saved on this PC(?: · (\d\d:\d\d))? · works offline$/, t => `تم الحفظ على هذا الجهاز${t ? ' · ' + t : ''} · يعمل بدون إنترنت`],
+  [/^Backup file: (.+) ✓$/, f => `ملف النسخ الاحتياطي: ${f} ✓`],
+  [/^Reconnect backup file \((.+)\)$/, f => `إعادة ربط ملف النسخ الاحتياطي (${f})`],
+  [/^Your changes are NOT being saved: the data file(?: \((.+)\))? cannot be written\. Check that its folder is not read-only, full or locked by another program\. Use Settings → Export to keep a copy meanwhile\.$/,
+    p => `تغييراتك لا تُحفظ: تعذّرت الكتابة في ملف البيانات${p ? ' (' + p + ')' : ''}. تأكد أن مجلده ليس للقراءة فقط ولا ممتلئًا ولا مقفلًا من برنامج آخر. استخدم الإعدادات ← تصدير للاحتفاظ بنسخة في الأثناء.`],
+  [/^No tasks found in this browser, but a backup file \((.+)\) is linked\.$/, f => `لم يتم العثور على مهام في هذا المتصفح، لكن هناك ملف نسخ احتياطي (${f}) مرتبط.`],
+  [/^No time chosen → (\S+) is used \(change it in Settings ⚙\)\.$/, t => `لم يُحدَّد وقت — سيُستخدم ${t} (يمكنك تغييره من الإعدادات ⚙).`],
+  [/^Deadline: (.+)$/, d => `الموعد النهائي: ${d}`],
+  [/^Added(?: — deadline (.+?))?( · hidden by your tag filter)?$/, (d, hid) => 'تمت الإضافة' + (d ? ' — الموعد النهائي ' + d : '') + (hid ? ' · مخفية بسبب تصفية الوسوم' : '')],
+  [/^Note added · hidden by your tag filter$/, () => 'تمت إضافة الملاحظة · مخفية بسبب تصفية الوسوم'],
+  [/^Restored (\d+) item\(s\) from your backup file$/, n => `تمت استعادة ${n} من العناصر من ملف النسخ الاحتياطي`],
+  [/^Replace everything with the (\d+) task\(s\) and (\d+) note\(s\) in this file\?$/, (a, b) => `استبدال كل شيء بـ ${a} من المهام و${b} من الملاحظات الموجودة في هذا الملف؟`],
+  [/^Added: (.+)$/, x => 'تمت إضافة: ' + tr(x)],
+  [/^Default deadline time: (.+)$/, v => `وقت الموعد النهائي الافتراضي: ${v}`],
+  [/^File: (.+)$/, f => `الملف: ${f}`],
+  [/^(\d+:\d\d:\d\d) (before|after) the deadline$/, (t, w) => `${t} ${w === 'before' ? 'قبل' : 'بعد'} الموعد النهائي`],
+  [/^Data file: (.+)$/, p => `ملف البيانات: ${p}`],
+  [/^Auto-backup file: (.+) — (up to date ✓|needs permission \(use “Reconnect” at the bottom of the page\)|problem writing the file)$/,
+    (f, s) => `ملف النسخ الاحتياطي التلقائي: ${f} — ${s.startsWith('up') ? 'محدَّث ✓' : s.startsWith('needs') ? 'يحتاج إلى إذن (استخدم «إعادة الربط» أسفل الصفحة)' : 'مشكلة في الكتابة إلى الملف'}`],
+];
+const trOrig = new WeakMap();                  // text node → its English text; element → { attribute: English }
+const TR_ATTRS = ['title', 'placeholder', 'aria-label'];
+function tr(s) {
+  if (!isAR() || typeof s !== 'string') return s;
+  const k = s.replace(/\s+/g, ' ').trim();
+  if (!k) return s;
+  let out = Object.hasOwn(AR, k) ? AR[k] : undefined;
+  if (out === undefined && !/[A-Za-z]/.test(k)) return s;
+  if (out === undefined) for (const [re, f] of AR_PAT) { const m = k.match(re); if (m) { out = f(...m.slice(1)); break; } }
+  return out === undefined ? s : out;
+}
+function trText(n) {
+  const rec = trOrig.get(n);                                                 // { en, ar } = what the page had, and what we replaced it with
+  if (!isAR()) { if (rec) { if (n.nodeValue === rec.ar) n.nodeValue = rec.en; trOrig.delete(n); } return; }
+  if (rec && n.nodeValue === rec.ar) return;                                 // our own output (also what stops ‹ ↔ › from ping-ponging)
+  const p = n.parentNode; if (!p || /^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName)) return;
+  const cur = n.nodeValue; if (!/[A-Za-z‹›→]/.test(cur)) return;
+  if (p.closest && p.closest('[dir=auto]')) return;                          // your own text is never translated
+  const out = tr(cur); if (out !== cur) { trOrig.set(n, { en: cur, ar: out }); n.nodeValue = out; } else if (rec) trOrig.delete(n);
+}
+function trAttrs(el) {
+  if (!el.getAttribute) return;
+  for (const a of TR_ATTRS) {
+    if (!el.hasAttribute(a)) continue;
+    const orig = trOrig.get(el) || {}, rec = orig[a];
+    if (!isAR()) { if (rec) { if (el.getAttribute(a) === rec.ar) el.setAttribute(a, rec.en); delete orig[a]; } continue; }
+    const cur = el.getAttribute(a); if (rec && cur === rec.ar) continue;
+    const out = tr(cur);
+    if (out !== cur) { orig[a] = { en: cur, ar: out }; trOrig.set(el, orig); el.setAttribute(a, out); } else if (rec) delete orig[a];
+  }
+}
+function trTree(root) {
+  if (!root) return;
+  if (root.nodeType === 3) return trText(root);
+  if (root.nodeType !== 1) return;
+  trAttrs(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) n.nodeType === 3 ? trText(n) : trAttrs(n);
+}
+new MutationObserver(muts => {
+  if (!isAR()) return;
+  for (const m of muts) {
+    if (m.type === 'childList') m.addedNodes.forEach(trTree);
+    else if (m.type === 'characterData') trText(m.target);
+    else if (m.type === 'attributes') trAttrs(m.target);
+  }
+}).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: TR_ATTRS });
+function applyLang() {                         // call after state.settings.lang changed (or after a different file was loaded)
+  LANG = state.settings.lang === 'ar' ? 'ar' : 'en';
+  const de = document.documentElement; de.lang = LANG; de.dir = isAR() ? 'rtl' : 'ltr';
+  trTree(document.body);
+  if (desktop && desktop.setLang) { try { desktop.setLang(LANG); } catch (e) {} }
+}
+
+
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === false || v == null) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
+  return el;
+}
+
+/* ── dates & times ── */
+const toYMD = d => { d = new Date(d); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const ymdToDate = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const isYMD = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && toYMD(ymdToDate(s)) === s;
+const toDMY = s => s ? `${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '';
+const fmtYMD = s => ymdToDate(s).toLocaleDateString(DATE_LOCALE(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+const fmtYMDlong = s => ymdToDate(s).toLocaleDateString(DATE_LOCALE(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+const isWeekend = d => { const w = new Date(d).getDay(); return w === 5 || w === 6; };    // Kuwait: Friday + Saturday
+function addDays(ms, n) { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); }
+// Typed dates: 16/12/2026, 16-12-2026, 16.12.2026, 2026-12-16 (also Arabic-Indic digits). Day comes first, as in Kuwait.
+function parseDateText(txt) {
+  const t = String(txt).trim().replace(/[٠-٩]/g, c => c.charCodeAt(0) - 0x0660).replace(/[۰-۹]/g, c => c.charCodeAt(0) - 0x06F0);
+  let m = t.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/), y, mo, d;
+  if (m) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+  else if ((m = t.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})$/))) { d = +m[1]; mo = +m[2]; y = +m[3]; }
+  else return null;
+  const s = `${y}-${pad(mo)}-${pad(d)}`;
+  return isYMD(s) ? s : null;
+}
+// HH:MM:SS (hours may exceed 24) or HH:MM  →  seconds, or null
+function parseHMS(txt) {
+  const m = String(txt).trim().match(/^(\d{1,4}):(\d{1,2})(?::(\d{1,2}))?$/); if (!m) return null;
+  const hh = +m[1], mm = +m[2], ss = m[3] == null ? 0 : +m[3];
+  return (mm > 59 || ss > 59) ? null : hh * 3600 + mm * 60 + ss;
+}
+const fmtHMS = sec => `${String(Math.floor(sec / 3600)).padStart(2, '0')}:${pad(Math.floor(sec % 3600 / 60))}:${pad(sec % 60)}`;
+const normTime = txt => { const s = parseHMS(txt); return s != null && s < 86400 ? fmtHMS(s) : null; };
+function human(sec) {
+  sec = Math.abs(sec); const d = Math.floor(sec / 86400), hh = Math.floor(sec % 86400 / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60;
+  if (isAR()) return [d && arN(d, AR_UNIT.d), hh && arN(hh, AR_UNIT.h), mm && arN(mm, AR_UNIT.m), ss && arN(ss, AR_UNIT.s)].filter(Boolean).join(' و') || arN(0, AR_UNIT.s);
+  return [d && `${d} d`, hh && `${hh} h`, mm && `${mm} min`, ss && `${ss} s`].filter(Boolean).join(' ') || '0 s';
+}
+function combine(ymd, hms) {                   // local date + time → epoch ms
+  const s = parseHMS(hms) ?? 61200, d = ymdToDate(ymd);
+  d.setHours(Math.floor(s / 3600) % 24, Math.floor(s % 3600 / 60), s % 60, 0); return d.getTime();
+}
+const atTime = (dayMs, hms) => combine(toYMD(dayMs), hms);
+const timeOf = ms => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+
+const clockText = ms => new Date(ms).toLocaleTimeString(DATE_LOCALE(), { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+function fmtDate(ms) {
+  const d = new Date(ms), now = new Date();
+  const opts = { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+  if (d.getFullYear() !== now.getFullYear()) opts.year = 'numeric';
+  if (isAR()) opts.hourCycle = 'h23';                                       // 17:00 rather than 5:00 م, like the English version
+  return d.toLocaleString(DATE_LOCALE(), opts);
+}
+function fmtSpan(ms) {                       // ms > 0
+  const m = Math.floor(ms / MIN), hr = Math.floor(m / 60), d = Math.floor(hr / 24);
+  if (isAR()) {
+    if (hr >= 48) return arN(d, AR_UNIT.d);
+    if (hr >= 24) return hr - 24 ? `${arN(1, AR_UNIT.d)} و${arN(hr - 24, AR_UNIT.h)}` : arN(1, AR_UNIT.d);
+    if (hr >= 1) return m % 60 ? `${arN(hr, AR_UNIT.h)} و${arN(m % 60, AR_UNIT.m)}` : arN(hr, AR_UNIT.h);
+    if (m >= 1) return arN(m, AR_UNIT.m);
+    return arN(Math.max(Math.floor(ms / SEC), 1), AR_UNIT.s);
+  }
+  if (hr >= 48) return `${d} days`;
+  if (hr >= 24) return `1 day ${hr - 24} h`;
+  if (hr >= 1) return m % 60 ? `${hr} h ${m % 60} min` : `${hr} h`;
+  if (m >= 1) return `${m} min`;
+  return `${Math.max(Math.floor(ms / SEC), 1)} s`;
+}
+function relText(t, now) {
+  const diff = t.due - now;
+  if (isAR()) return diff >= 0 ? `موعدها بعد ${fmtSpan(diff)}` : `متأخرة منذ ${fmtSpan(-diff)}`;
+  return diff >= 0 ? `due in ${fmtSpan(diff)}` : `overdue by ${fmtSpan(-diff)}`;
+}
+function offsetLabel(sec) {
+  if (sec === 0) return tr('At the deadline');
+  const p = PRESET_BEFORE.find(([s]) => s === sec); if (p) return tr(p[1]);
+  return tr(`${fmtHMS(Math.abs(sec))} ${sec > 0 ? 'before' : 'after'} the deadline`);
+}
+
+/* ───────────────────────── Kuwait holidays ─────────────────────────
+   Kuwait publishes no single holiday file: the Civil Service Commission (CSC) issues a circular per occasion, following
+   Cabinet decisions. 2026 below = what was actually announced. Later years = fixed national dates plus Islamic dates
+   calculated from the Umm al-Qura calendar and marked "expected" (they depend on moon sighting / a Cabinet decision). */
+const OFFICIAL = {
+  2026: [
+    ['2026-01-01', 'New Year’s Day', 'رأس السنة الميلادية', 'national', 'CSC announcement.'],
+    ['2026-01-18', 'Isra and Mi’raj', 'الإسراء والمعراج', 'religious', 'CSC: observed Sunday 18 Jan (the occasion itself fell on Fri 16 Jan).'],
+    ['2026-02-25', 'National Day', 'العيد الوطني', 'national', 'CSC announcement.'],
+    ['2026-02-26', 'Liberation Day', 'عيد التحرير', 'national', 'CSC announcement.'],
+    ['2026-03-19', 'Eid al-Fitr holiday — last day of Ramadan', 'إجازة عيد الفطر — آخر أيام رمضان', 'religious', 'CSC circular 6/2026 (Ramadan completed 30 days).'],
+    ['2026-03-20', 'Eid al-Fitr (1st day)', 'عيد الفطر (اليوم الأول)', 'religious', 'CSC circular 6/2026.'],
+    ['2026-03-21', 'Eid al-Fitr (2nd day)', 'عيد الفطر (اليوم الثاني)', 'religious', 'CSC circular 6/2026.'],
+    ['2026-03-22', 'Eid al-Fitr (3rd day)', 'عيد الفطر (اليوم الثالث)', 'religious', 'CSC circular 6/2026.'],
+    ['2026-03-23', 'Eid al-Fitr holiday (extra day)', 'إجازة عيد الفطر (يوم إضافي)', 'religious', 'CSC circular 6/2026; work resumed Tue 24 Mar.'],
+    ['2026-05-26', 'Arafat Day', 'وقفة عرفة', 'religious', 'Cabinet decision: holiday 26–31 May.'],
+    ['2026-05-27', 'Eid al-Adha (1st day)', 'عيد الأضحى (اليوم الأول)', 'religious', 'Cabinet decision.'],
+    ['2026-05-28', 'Eid al-Adha (2nd day)', 'عيد الأضحى (اليوم الثاني)', 'religious', 'Cabinet decision.'],
+    ['2026-05-29', 'Eid al-Adha (3rd day)', 'عيد الأضحى (اليوم الثالث)', 'religious', 'Cabinet decision.'],
+    ['2026-05-31', 'Eid al-Adha holiday (extra day)', 'إجازة عيد الأضحى (يوم إضافي)', 'religious', 'Cabinet decision; work resumed Mon 1 Jun.'],
+    ['2026-06-16', 'Islamic New Year 1448', 'رأس السنة الهجرية 1448', 'religious', 'Cabinet decision / CSC circular.'],
+    ['2026-08-27', 'Prophet’s Birthday', 'المولد النبوي الشريف', 'religious', 'Cabinet / CSC: observed Thursday 27 Aug.'],
+  ],
+};
+const LUNAR = [   // [hijri month, day, English, Arabic, note]
+  [7, 27, 'Isra and Mi’raj', 'الإسراء والمعراج', 'Expected. The Cabinet sometimes moves it to a nearby Thursday/Sunday.'],
+  [10, 1, 'Eid al-Fitr (1st day)', 'عيد الفطر (اليوم الأول)', 'Expected — depends on moon sighting.'],
+  [10, 2, 'Eid al-Fitr (2nd day)', 'عيد الفطر (اليوم الثاني)', 'Expected — depends on moon sighting.'],
+  [10, 3, 'Eid al-Fitr (3rd day)', 'عيد الفطر (اليوم الثالث)', 'Expected — depends on moon sighting.'],
+  [12, 9, 'Arafat Day', 'وقفة عرفة', 'Expected — depends on moon sighting.'],
+  [12, 10, 'Eid al-Adha (1st day)', 'عيد الأضحى (اليوم الأول)', 'Expected — depends on moon sighting.'],
+  [12, 11, 'Eid al-Adha (2nd day)', 'عيد الأضحى (اليوم الثاني)', 'Expected — depends on moon sighting.'],
+  [12, 12, 'Eid al-Adha (3rd day)', 'عيد الأضحى (اليوم الثالث)', 'Expected — depends on moon sighting.'],
+  [1, 1, 'Islamic New Year', 'رأس السنة الهجرية', 'Expected — depends on moon sighting.'],
+  [3, 12, 'Prophet’s Birthday', 'المولد النبوي الشريف', 'Expected. The Cabinet sometimes moves it to a nearby Thursday/Sunday.'],
+];
+const FIXED = [['01-01', 'New Year’s Day', 'رأس السنة الميلادية'], ['02-25', 'National Day', 'العيد الوطني'], ['02-26', 'Liberation Day', 'عيد التحرير']];
+const holName = x => isAR() ? (x.ar || x.name) : x.name;       // display name (the English name stays the key for hide/restore)
+const holCache = {};
+function holidaysOfYear(y) {                   // → { 'YYYY-MM-DD': [ {date,name,ar,kind,status,note} ] }
+  if (holCache[y]) return holCache[y];
+  const map = {}, put = e => (map[e.date] ||= []).push(e);
+  if (OFFICIAL[y]) {
+    OFFICIAL[y].forEach(([date, name, ar, kind, note]) => put({ date, name, ar, kind, status: 'official', note }));
+  } else {
+    FIXED.forEach(([md, name, ar]) => put({ date: `${y}-${md}`, name, ar, kind: 'national', status: 'fixed', note: 'Fixed national date.' }));
+    if (y >= 2027) try {
+      const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' });
+      for (let t = Date.UTC(y, 0, 1); new Date(t).getUTCFullYear() === y; t += DAY) {
+        const p = Object.fromEntries(f.formatToParts(new Date(t)).filter(x => x.type !== 'literal').map(x => [x.type, +x.value]));
+        for (const [m, d, name, ar, note] of LUNAR)
+          if (p.month === m && p.day === d) put({ date: new Date(t).toISOString().slice(0, 10), name, ar, kind: 'religious', status: 'expected', note });
+      }
+    } catch (e) { /* no Hijri calendar available: fixed dates only */ }
+  }
+  return (holCache[y] = map);
+}
+const edits = () => state.holidayEdits;
+function holidaysOn(ymd) {
+  const hidden = new Set(edits().hidden);
+  const list = (holidaysOfYear(+ymd.slice(0, 4))[ymd] || []).filter(e => !hidden.has(e.date + '|' + e.name));
+  edits().added.filter(a => a.date === ymd).forEach(a => list.push({ date: a.date, name: a.name, ar: '', kind: 'custom', status: 'custom', id: a.id }));
+  return list;
+}
+function hijriText(ymd) {
+  try { return new Intl.DateTimeFormat(isAR() ? 'ar-u-ca-islamic-umalqura-nu-latn' : 'en-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric' }).format(ymdToDate(ymd)); } catch (e) { return ''; }
+}
+
+/* ───────────────────────── state & storage ───────────────────────── */
+let storageOk = true, recovered = false, lastSaved = 0, diskOk = true, dataPath = '';
+try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); } catch (e) { storageOk = false; }
+
+const cleanOffsets = a => [...new Set((Array.isArray(a) ? a : []).map(Number).filter(n => Number.isFinite(n) && Math.abs(n) <= 31536000).map(Math.round))].sort((x, y) => y - x);
+// Tags: short labels on tasks and notes. Matched ignoring case; the first spelling seen anywhere is the one shown everywhere.
+const MAX_TAGS = 12;
+const cleanTag = raw => String(raw ?? '').replace(/[#,،;؛]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30).trim();
+const tagKey = t => t.toLowerCase();
+function canonicalizeTags(items, dict) {        // dict: lowercase → display spelling (shared, so tasks and notes agree)
+  for (const it of items) {
+    const out = [], seen = new Set();
+    for (const raw of Array.isArray(it.tags) ? it.tags : []) {
+      if (typeof raw !== 'string') continue;                                       // numbers, objects, null: junk
+      const c = cleanTag(raw), k = tagKey(c); if (!c || seen.has(k)) continue;
+      seen.add(k); if (!dict.has(k)) dict.set(k, c); out.push(dict.get(k));
+      if (out.length >= MAX_TAGS) break;
+    }
+    it.tags = out;
+  }
+}
+function tagColor(name) { let x = 0; for (const ch of tagKey(name)) x = (x * 31 + ch.codePointAt(0)) >>> 0; return `hsl(${x % 360} 52% 46%)`; }   // same tag, same colour, always
+const tagStyle = name => `--tc:${tagColor(name)}`;
+
+function parseState(raw) {
+  try {
+    const s = JSON.parse(raw);
+    if (!(s && Array.isArray(s.tasks))) return null;
+    const old = Object.assign({}, s.settings || {});
+    if ((s.v || 1) < 2) {                          // v1 stored reminder times in minutes and "hours between nags"
+      if (Array.isArray(old.offsets)) old.offsets = old.offsets.map(m => m * 60);
+      if (old.repeatSec == null) old.repeatSec = (Number(old.nagHours) || 0) * 3600;
+      if (old.soundMode == null) old.soundMode = old.sound === false ? 'off' : 'chime';
+      s.tasks.forEach(t => {
+        if (Array.isArray(t.ack)) t.ack = t.ack.map(m => m * 60);
+        if (t.notified && typeof t.notified === 'object') t.notified = Object.fromEntries(Object.entries(t.notified).map(([k, v]) => [String(Number(k) * 60), v]));
+      });
+    }
+    s.v = 2;
+    const S = s.settings = Object.assign({}, DEFAULTS, old);
+    S.offsets = cleanOffsets(S.offsets); S.customOffsets = cleanOffsets(S.customOffsets);
+    S.repeatSec = Math.max(0, Math.round(Number(S.repeatSec) || 0));
+    S.defaultTime = normTime(S.defaultTime) || DEFAULTS.defaultTime;
+    if (!['chime', 'beep', 'custom', 'off'].includes(S.soundMode)) S.soundMode = 'chime';
+    S.soundVolume = Math.min(1, Math.max(0.05, Number(S.soundVolume) || 0.8)); S.soundName = String(S.soundName || '');
+    S.lang = S.lang === 'ar' ? 'ar' : 'en';
+    s.tasks = s.tasks.filter(t => t && t.id && typeof t.title === 'string').map(t => {
+      const o = Object.assign({ notes: '', due: null, done: false, doneAt: 0, ack: [], notified: {}, snoozeUntil: 0, lastNag: 0, created: Date.now() }, t);
+      o.color = cleanColor(o.color); return o;
+    });
+    s.notes = (Array.isArray(s.notes) ? s.notes : []).filter(n => n && n.id && typeof n.body === 'string').map(n => {
+      const o = Object.assign({ title: '', pinned: false, date: '', created: Date.now(), updated: Date.now() }, n);
+      o.title = String(o.title || ''); o.color = cleanColor(o.color); o.pinned = !!o.pinned; o.date = isYMD(o.date) ? o.date : '';
+      o.endDate = o.date && isYMD(o.endDate) ? o.endDate : '';              // a note is a single date, or a duration from date → endDate
+      if (o.endDate && o.endDate < o.date) [o.date, o.endDate] = [o.endDate, o.date];
+      if (o.endDate === o.date) o.endDate = '';
+      return o;
+    });
+    const tagNames = new Map(); canonicalizeTags(s.tasks, tagNames); canonicalizeTags(s.notes, tagNames);
+    const dc = {}; for (const [k, v] of Object.entries(s.dayColors || {})) if (isYMD(k) && cleanColor(v)) dc[k] = cleanColor(v);
+    s.dayColors = dc;
+    const he = s.holidayEdits || {};
+    s.holidayEdits = {
+      added: (Array.isArray(he.added) ? he.added : []).filter(a => a && isYMD(a.date) && typeof a.name === 'string' && a.name.trim()).map(a => ({ id: String(a.id || uid()), date: a.date, name: a.name.trim().slice(0, 80) })),
+      hidden: (Array.isArray(he.hidden) ? he.hidden : []).filter(x => typeof x === 'string'),
+    };
+    return s;
+  } catch (e) { /* fall through */ }
+  return null;
+}
+function freshState() { return parseState(JSON.stringify({ v: 2, tasks: [], notes: [], settings: {}, savedAt: 0 })); }
+function loadState() {
+  const cands = [];
+  const add = (raw, tag) => { const s = raw && parseState(raw); if (s) cands.push({ s, tag }); };
+  if (desktop) {
+    // Desktop app: the data file next to the program is the ONE source of truth (the app itself never reads browser storage),
+    // so restoring an older file, or deleting it to start fresh, does exactly what you would expect.
+    try { dataPath = desktop.dataPath(); } catch (e) {}
+    try { add(desktop.loadStateSync(), 'file'); } catch (e) {}
+    try { if (desktop.loadNote && desktop.loadNote()) recovered = true; } catch (e) {}      // the shell had to use a safety copy
+    return cands.length ? cands[0].s : null;
+  }
+  // Browser: the main copy and its safety copy in this browser's storage. The newest valid one wins.
+  if (storageOk) { try { add(localStorage.getItem(KEY), 'main'); add(localStorage.getItem(KEY_BAK), 'bak'); } catch (e) {} }
+  if (!cands.length) return null;
+  cands.sort((a, b) => (b.s.savedAt || 0) - (a.s.savedAt || 0));      // ties keep order: main, bak
+  if (cands[0].tag !== 'main') recovered = true;
+  return cands[0].s;
+}
+let loaded = loadState();
+const isFirstRun = !loaded;                  // nothing stored in this browser yet
+let state = loaded || freshState();
+let startedEmpty = !state.tasks.length && !state.notes.length;      // browser had nothing when this page opened (backup file may hold it)
+lastSaved = state.savedAt || 0;
+LANG = state.settings.lang === 'ar' ? 'ar' : 'en';
+
+function save() {
+  state.savedAt = Date.now(); lastSaved = state.savedAt;
+  const json = JSON.stringify(state);
+  if (desktop) {                                                            // real file next to the program, written by the desktop app
+    const was = diskOk;
+    try { diskOk = desktop.saveState(json) !== false; } catch (e) { diskOk = false; }
+    if (was !== diskOk) renderBanners();
+  } else if (storageOk) {
+    try {
+      localStorage.setItem(KEY, json);
+      localStorage.setItem(KEY_BAK, json);                                  // identical safety copy, used if the main one is ever damaged
+    } catch (e) { storageOk = false; renderBanners(); }
+  }
+  scheduleBackupWrite();
+  renderFooter();
+  schedule();
+}
+// Keep two open copies of the app in sync.
+window.addEventListener('storage', e => {
+  if (e.key !== KEY || !e.newValue) return;
+  const s = parseState(e.newValue); if (s) { state = s; lastSaved = s.savedAt || 0; render(); }
+});
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+
+// Small key/value store in IndexedDB (backup-file handle and the custom reminder sound live here).
+const idb = {
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('taskReminderMeta', 1); r.onupgradeneeded = () => r.result.createObjectStore('kv'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async get(k) { const db = await this.open(); return new Promise((res, rej) => { const q = db.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }); },
+  async set(k, v) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
+  async del(k) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('kv', 'readwrite'); tx.objectStore('kv').delete(k); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); }); },
+};
+
+/* ───────────────────────── reminder logic ───────────────────────── */
+// An offset is seconds relative to the deadline: positive = before it, 0 = at it, negative = after it (overdue).
+const find = id => state.tasks.find(t => t.id === id);
+
+// Mark reminders whose time has already passed as "handled" so a freshly created/edited task
+// doesn't immediately fire alerts for moments before it existed.
+function arm(t, now = Date.now()) {
+  t.ack = []; t.notified = {}; t.snoozeUntil = 0; t.lastNag = 0;
+  if (!t.due) return;
+  for (const off of state.settings.offsets) if (t.due - off * SEC <= now) { t.ack.push(off); t.notified[off] = now; }
+}
+const isOverdue = (t, now) => !t.done && !!t.due && now > t.due;
+function pending(t, now) {
+  if (!t.due) return [];
+  return state.settings.offsets.filter(off => now >= t.due - off * SEC && !t.ack.includes(off));
+}
+function needsAttention(t, now) {
+  if (t.done || !t.due) return false;
+  if (t.snoozeUntil > now) return false;
+  return isOverdue(t, now) || pending(t, now).length > 0;
+}
+
+function tick() {
+  const now = Date.now(), hits = new Map(); let changed = false;
+  const rep = state.settings.repeatSec;
+  for (const t of state.tasks) {
+    if (t.done || !t.due) continue;
+    if (t.snoozeUntil) {
+      if (now >= t.snoozeUntil) { t.snoozeUntil = 0; t.lastNag = now; hits.set(t.id, t); changed = true; }
+      else continue;
+    }
+    for (const off of state.settings.offsets) {
+      if (now >= t.due - off * SEC && !t.notified[off]) { t.notified[off] = now; if (off < 0) t.lastNag = now; hits.set(t.id, t); changed = true; }
+    }
+    if (rep > 0 && now > t.due && now - (t.lastNag || t.due) >= rep * SEC) { t.lastNag = now; hits.set(t.id, t); changed = true; }
+  }
+  if (changed) save();
+  if (hits.size) announce([...hits.values()], now);
+  if (!popEl && !typingInCalendar()) render();   // don't redraw underneath an open picker or while typing
+  schedule();
+}
+// Wake up exactly when the next reminder is due (at most every 30 s so countdowns stay fresh).
+let timer = null;
+function schedule() {
+  clearTimeout(timer);
+  const now = Date.now(); let next = now + 30 * SEC;
+  const rep = state.settings.repeatSec;
+  for (const t of state.tasks) {
+    if (t.done || !t.due) continue;
+    if (t.snoozeUntil > now) { next = Math.min(next, t.snoozeUntil); continue; }
+    for (const off of state.settings.offsets) { const at = t.due - off * SEC; if (at > now && !t.notified[off]) next = Math.min(next, at); }
+    if (rep > 0 && now > t.due) next = Math.min(next, (t.lastNag || t.due) + rep * SEC);
+  }
+  timer = setTimeout(tick, Math.max(250, next - now + 20));
+}
+const typingInCalendar = () => tab === 'calendar' && $('calRoot').contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
+
+/* ───────────────────────── sound & notifications ───────────────────────── */
+let audioCtx = null, customSound = null, curAudio = null;
+const ctx = () => { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); if (audioCtx.state === 'suspended') audioCtx.resume(); return audioCtx; };
+function tone(ac, freq, t0, dur, peak) {
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = 'sine'; o.frequency.value = freq; o.connect(g); g.connect(ac.destination);
+  g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(peak, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.start(t0); o.stop(t0 + dur + 0.05);
+}
+function playChime(vol) {                         // four bell strikes, ~3.5 seconds with the tail
+  const ac = ctx(), t0 = ac.currentTime + 0.03;
+  [[784, 0], [988, 0.55], [1175, 1.1], [1568, 1.75]].forEach(([f, dt]) =>
+    [[1, 0.34], [2.01, 0.12], [3.02, 0.05]].forEach(([mult, amp]) => tone(ac, f * mult, t0 + dt, 1.8, vol * amp)));
+}
+function playBeep(vol) { const ac = ctx(), t0 = ac.currentTime + 0.02; [0, 0.22].forEach(dt => tone(ac, 880, t0 + dt, 0.18, vol * 0.3)); }
+function stopCustom() { if (curAudio) { try { curAudio.pause(); } catch (e) {} curAudio = null; } }
+function playCustom(vol) {
+  if (!customSound) return playChime(vol);
+  stopCustom();
+  const a = new Audio(customSound.url); a.volume = vol; curAudio = a;
+  const p = a.play(); if (p && p.catch) p.catch(() => {});
+  setTimeout(() => { if (curAudio === a) stopCustom(); }, 30 * SEC);                   // only the first 30 seconds ever play
+}
+function playReminderSound() {
+  const S = state.settings; if (S.soundMode === 'off') return;
+  try { ({ chime: playChime, beep: playBeep, custom: playCustom }[S.soundMode] || playChime)(S.soundVolume); } catch (e) {}
+}
+async function loadCustomSound() {
+  try {
+    const rec = await idb.get('customSound');
+    if (customSound) URL.revokeObjectURL(customSound.url);
+    customSound = rec && rec.blob ? { name: rec.name, url: URL.createObjectURL(rec.blob) } : null;
+  } catch (e) { customSound = null; }
+  renderSoundStatus();
+}
+function desktopNotify(title, body, tag) {
+  title = tr(title); body = tr(body);                                           // reminders follow the chosen language too
+  if (desktop) { try { desktop.notify(title, body); } catch (e) {} return; }       // desktop app shows a native Windows notification
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const n = new Notification(title, { body, tag, requireInteraction: true });
+    n.onclick = () => { window.focus(); n.close(); };
+  } catch (e) {}
+}
+function announce(tasks, now) {
+  playReminderSound();
+  if (tasks.length === 1) desktopNotify('⏰ ' + tasks[0].title, relText(tasks[0], now), tasks[0].id);
+  else desktopNotify(`⏰ ${tasks.length} tasks need attention`, tasks.slice(0, 3).map(t => '• ' + t.title).join('\n'), 'multi');
+  const el = document.querySelector('.sec-attn'); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+
+/* ───────────────────────── actions ───────────────────────── */
+let toastTimer = null;
+function toast(msg, undo) {
+  $('toastMsg').textContent = msg;
+  const u = $('toastUndo'); u.hidden = !undo; u.onclick = () => { undo && undo(); hideToast(); };
+  const el = $('toast'); el.classList.add('show');
+  try { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } catch (e) {}      // top layer: stays visible above an open dialog
+  clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 7000);
+}
+function hideToast() { const el = $('toast'); el.classList.remove('show'); try { if (el.matches(':popover-open')) el.hidePopover(); } catch (e) {} }
+
+function addTask(title, notes, due, tags) {
+  const t = { id: uid(), title: title.trim(), notes: (notes || '').trim(), created: Date.now(), due, done: false, doneAt: 0,
+    ack: [], notified: {}, snoozeUntil: 0, lastNag: 0, color: null, tags: tags || [] };
+  arm(t); state.tasks.push(t); save(); render(); return t;
+}
+function markDone(id) {
+  const t = find(id); if (!t) return;
+  t.done = true; t.doneAt = Date.now(); save(); render();
+  toast('Marked as done', () => { t.done = false; t.doneAt = 0; save(); render(); });
+}
+function reopen(id) { const t = find(id); if (!t) return; t.done = false; t.doneAt = 0; save(); render(); }
+function removeTask(id) {
+  const i = state.tasks.findIndex(t => t.id === id); if (i < 0) return;
+  const [t] = state.tasks.splice(i, 1); save(); render();
+  toast('Task deleted', () => { state.tasks.splice(Math.min(i, state.tasks.length), 0, t); save(); render(); });
+}
+function gotIt(id) { const t = find(id); if (!t) return; const now = Date.now(); t.ack = [...new Set([...t.ack, ...pending(t, now)])]; save(); render(); }
+function snooze(id, until) { const t = find(id); if (!t) return; t.snoozeUntil = until; save(); render(); toast(`Snoozed until ${fmtDate(until)}`); }
+function tomorrowMorning() { return atTime(addDays(Date.now(), 1), '09:00:00'); }
+function clearCompleted() {
+  const gone = state.tasks.filter(t => t.done); if (!gone.length) return;
+  state.tasks = state.tasks.filter(t => !t.done); save(); render();
+  toast(`Cleared ${gone.length} completed`, () => { state.tasks.push(...gone); save(); render(); });
+}
+function setTaskColor(id, c) { const t = find(id); if (!t) return; t.color = cleanColor(c); save(); render(); }
+
+const findNote = id => state.notes.find(n => n.id === id);
+function addNote(title, body, pinned, date, endDate, tags) {
+  const now = Date.now();
+  const n = { id: uid(), title: title.trim(), body: body.trim(), pinned: !!pinned, color: null, date: date || '', endDate: date && endDate ? endDate : '', tags: tags || [], created: now, updated: now };
+  state.notes.push(n); save(); render(); return n;
+}
+function togglePin(id) { const n = findNote(id); if (!n) return; n.pinned = !n.pinned; save(); render(); }
+function setNoteColor(id, c) { const n = findNote(id); if (!n) return; n.color = cleanColor(c); save(); render(); }
+function removeNote(id) {
+  const i = state.notes.findIndex(n => n.id === id); if (i < 0) return;
+  const [n] = state.notes.splice(i, 1); save(); render();
+  toast('Note deleted', () => { state.notes.splice(Math.min(i, state.notes.length), 0, n); save(); render(); });
+}
+function setDayColor(ymd, c) {
+  c = cleanColor(c); if (c) state.dayColors[ymd] = c; else delete state.dayColors[ymd];
+  save(); render();
+}
+
+/* ───────────────────────── colour picker (palette + RGB), popovers, mini calendar ───────────────────────── */
+const toHex = (r, g, b) => '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+function swatches(current, onPick, onResize) {
+  const cur = cleanColor(current);
+  const row = h('div', { class: 'swatches' });
+  row.append(h('button', { type: 'button', class: 'sw auto', 'aria-pressed': String(!cur), title: 'Automatic colour', onclick: () => onPick(null) }, 'Auto'));
+  PALETTE.forEach(([hex, name]) => row.append(h('button', { type: 'button', class: 'sw', style: `--c:${hex}`, 'aria-pressed': String(cur === hex), title: name, 'aria-label': name, onclick: () => onPick(hex) })));
+  if (cur && !PALETTE.some(([x]) => x === cur))
+    row.append(h('button', { type: 'button', class: 'sw', style: `--c:${cur}`, 'aria-pressed': 'true', title: 'Custom colour ' + cur, 'aria-label': 'Custom colour', onclick: () => onPick(cur) }));
+  const rgbBtn = h('button', { type: 'button', class: 'sw rgb', 'aria-expanded': 'false', title: 'Mix your own colour (RGB)' }, 'RGB');
+  row.append(rgbBtn);
+
+  // RGB mixer
+  const start = cur || '#3e63dd';
+  const rgb = [1, 3, 5].map(i => parseInt(start.slice(i, i + 2), 16));
+  const prev = h('div', { class: 'rgb-prev' });
+  const hex = h('input', { type: 'text', class: 'rgb-hex', maxlength: '7', value: start, 'aria-label': 'Hex colour', spellcheck: 'false', dir: 'ltr' });
+  const rows = ['R', 'G', 'B'].map((lab, i) => {
+    const rng = h('input', { type: 'range', class: 'rgb-rng', min: '0', max: '255', value: String(rgb[i]), 'aria-label': lab + ' (red/green/blue)' });
+    const num = h('input', { type: 'number', min: '0', max: '255', value: String(rgb[i]), 'aria-label': lab + ' value' });
+    rng.addEventListener('input', () => { rgb[i] = +rng.value; num.value = rng.value; paint(); });
+    num.addEventListener('input', () => { const v = Math.min(255, Math.max(0, Math.round(+num.value || 0))); rgb[i] = v; rng.value = v; paint(); });
+    return { row: h('label', { class: 'rgb-row' }, h('span', {}, lab), rng, num), rng, num };
+  });
+  function paint(skipHex) {
+    const [r, g, b] = rgb, c = toHex(r, g, b);
+    prev.style.background = c; if (!skipHex) hex.value = c;
+    rows[0].rng.style.background = `linear-gradient(90deg, rgb(0,${g},${b}), rgb(255,${g},${b}))`;
+    rows[1].rng.style.background = `linear-gradient(90deg, rgb(${r},0,${b}), rgb(${r},255,${b}))`;
+    rows[2].rng.style.background = `linear-gradient(90deg, rgb(${r},${g},0), rgb(${r},${g},255))`;
+  }
+  hex.addEventListener('input', () => {
+    const m = hex.value.trim().replace(/^#/, '').match(/^[0-9a-f]{6}$/i); if (!m) return;
+    [0, 2, 4].forEach((o, i) => { rgb[i] = parseInt(m[0].slice(o, o + 2), 16); rows[i].rng.value = rgb[i]; rows[i].num.value = rgb[i]; }); paint(true);
+  });
+  const apply = h('button', { type: 'button', class: 'primary', onclick: () => onPick(toHex(...rgb)) }, 'Use this colour');
+  const panel = h('div', { class: 'rgbp', hidden: true }, h('div', { class: 'rgb-top' }, prev, hex, apply), rows.map(r => r.row));
+  paint();
+  rgbBtn.addEventListener('click', () => { panel.hidden = !panel.hidden; rgbBtn.setAttribute('aria-expanded', String(!panel.hidden)); if (onResize) onResize(); });
+  return h('div', { class: 'swpick' }, row, panel);
+}
+let popEl = null, popAnchor = null;
+function closePop() {
+  if (!popEl) return;
+  popEl.remove(); popEl = null; popAnchor = null;
+  document.removeEventListener('pointerdown', onDocDown, true);
+  window.removeEventListener('scroll', placePop, true); window.removeEventListener('resize', placePop);
+}
+function onDocDown(e) { if (popEl && !popEl.contains(e.target) && !(popAnchor && popAnchor.contains(e.target))) closePop(); }
+function placePop() {                            // fixed position, so it uses viewport coordinates
+  if (!popEl || !popAnchor || !popAnchor.isConnected) return;
+  const r = popAnchor.getBoundingClientRect(), w = popEl.offsetWidth, hgt = popEl.offsetHeight, vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  let top = r.bottom + 6; if (top + hgt > vh - 8 && r.top - hgt - 6 > 8) top = r.top - hgt - 6;
+  popEl.style.top = Math.max(8, top) + 'px';
+  popEl.style.left = Math.max(8, Math.min(r.right - w, vw - w - 8)) + 'px';
+}
+// The picker is placed inside the open dialog (if any) and promoted to the browser's "top layer",
+// otherwise a modal dialog would sit on top of it and swallow the clicks.
+function showPop(anchor, el) {
+  closePop(); popEl = el; popAnchor = anchor;
+  const host = anchor.closest('dialog') || document.body, native = typeof el.showPopover === 'function';
+  if (native) el.setAttribute('popover', 'manual');
+  host.append(el);
+  if (native) { try { el.showPopover(); } catch (e) {} }
+  placePop();
+  window.addEventListener('scroll', placePop, true); window.addEventListener('resize', placePop);
+  setTimeout(() => document.addEventListener('pointerdown', onDocDown, true), 0);
+}
+function openColorPop(anchor, current, onPick) {
+  showPop(anchor, h('div', { class: 'pop', role: 'dialog', 'aria-label': 'Choose a colour' }, swatches(current, c => { closePop(); onPick(c); }, placePop)));
+}
+// Escape closes just the picker (not the dialog underneath it)
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && popEl) { closePop(); e.preventDefault(); e.stopPropagation(); } }, true);
+const colorBtn = (current, onPick) => h('button', { title: 'Colour', 'aria-label': 'Colour', onclick: e => openColorPop(e.currentTarget, current, onPick) },
+  h('span', { class: 'dot' + (cleanColor(current) ? ' set' : ''), style: cleanColor(current) ? `--oc:${current}` : null }));
+
+function monthCells(y, m) {                     // 42 days, weeks start on Sunday
+  const first = new Date(y, m, 1), start = new Date(y, m, 1 - first.getDay());
+  return Array.from({ length: 42 }, (_, i) => { const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i); return { ymd: toYMD(d), d, inMonth: d.getMonth() === m }; });
+}
+function openMiniCal(anchor, selected, onPick, opts = {}) {
+  let view = selected && isYMD(selected) ? ymdToDate(selected) : opts.view && isYMD(opts.view) ? ymdToDate(opts.view) : new Date();
+  let vy = view.getFullYear(), vm = view.getMonth();
+  const box = h('div', { class: 'pop mcal', role: 'dialog', 'aria-label': 'Calendar' });
+  const todayS = toYMD(Date.now());
+  const pick = v => { closePop(); onPick(v); };
+  function draw() {
+    box.textContent = '';
+    box.append(h('div', { class: 'mc-head' },
+      h('button', { type: 'button', 'aria-label': 'Previous month', onclick: () => { vm--; if (vm < 0) { vm = 11; vy--; } draw(); } }, '‹'),
+      h('span', {}, `${monthName(vm)} ${vy}`),
+      h('button', { type: 'button', 'aria-label': 'Next month', onclick: () => { vm++; if (vm > 11) { vm = 0; vy++; } draw(); } }, '›')));
+    const grid = h('div', { class: 'mc-grid' }, dowShort().map((n, i) => h('div', { class: 'mc-dow' + (i >= 5 ? ' wk' : '') }, n)));
+    monthCells(vy, vm).forEach(c => {
+      const hols = holidaysOn(c.ymd);
+      const cls = ['mc-day', c.inMonth ? '' : 'out', isWeekend(c.d) ? 'wk' : '', hols.length ? 'hol' : '', hols.some(x => x.kind === 'religious') ? 'rel' : '',
+        c.ymd === todayS ? 'today' : '', c.ymd === selected ? 'sel' : ''].filter(Boolean).join(' ');
+      grid.append(h('button', { type: 'button', class: cls, 'data-date': c.ymd, title: hols.map(holName).join(' · ') || null, onclick: () => pick(c.ymd) }, String(c.d.getDate())));
+    });
+    box.append(grid, h('div', { class: 'mc-foot' },
+      h('button', { type: 'button', onclick: () => pick(todayS) }, 'Today'),
+      opts.clear ? h('button', { type: 'button', onclick: () => pick('') }, 'Clear') : null));
+    placePop();
+  }
+  showPop(anchor, box); draw();
+}
+// A typed-or-picked date box. get() → { ok, value:'YYYY-MM-DD' | '' };  ok=false when the typed text isn't a date.
+function bindDateField(input, btn, onChange, viewFn) {
+  const api = {
+    get() { const t = input.value.trim(); if (!t) return { ok: true, value: '' }; const v = parseDateText(t); return v ? { ok: true, value: v } : { ok: false, value: '' }; },
+    set(v) { input.value = v ? toDMY(v) : ''; input.classList.remove('bad'); },
+  };
+  input.addEventListener('input', () => { input.classList.remove('bad'); onChange && onChange(); });
+  input.addEventListener('change', () => { const r = api.get(); input.classList.toggle('bad', !r.ok); if (r.ok && r.value) input.value = toDMY(r.value); onChange && onChange(); });
+  btn.addEventListener('click', () => openMiniCal(btn, api.get().value, v => { api.set(v); onChange && onChange(); }, { clear: true, view: viewFn ? viewFn() : '' }));
+  return api;
+}
+// "Date | Duration" switch for notes (prefix "n" = the note form, "ne" = the note edit dialog).
+// Date mode: one optional date. Duration mode: a start and an end date, both required.
+function bindWhen(p) {
+  const g = s => $(p + s), start = g('Date'), end = g('DateEnd'), btnS = g('ModeDate'), btnR = g('ModeRange');
+  let range = false;
+  const sf = bindDateField(start, g('DateBtn'), null, () => ef.get().value);          // the end picker opens on the start's month
+  const ef = bindDateField(end, g('DateEndBtn'), null, () => sf.get().value);
+  const api = {
+    get isRange() { return range; },
+    setMode(r) {
+      range = !!r;
+      btnS.setAttribute('aria-pressed', String(!range)); btnR.setAttribute('aria-pressed', String(range));
+      g('EndWrap').hidden = !range; g('Arrow').hidden = !range;
+      start.placeholder = range ? 'Start date' : 'Date (if it exists)'; start.setAttribute('aria-label', range ? 'Start date' : 'Date (optional)');
+      if (!range) ef.set('');
+    },
+    set(s, e) { sf.set(s || ''); ef.set(e || ''); api.setMode(!!e); },
+    clear() { sf.set(''); ef.set(''); },
+    get() {                                          // → { ok, start, end } or { ok:false, el, msg }
+      const a = sf.get();
+      if (!a.ok) return { ok: false, el: start, msg: 'That date isn’t valid — try 16/12/2026 or pick from the calendar' };
+      if (!range) return { ok: true, start: a.value, end: '' };
+      if (!a.value) return { ok: false, el: start, msg: 'Choose the start date of the duration' };
+      const b = ef.get();
+      if (!b.ok) return { ok: false, el: end, msg: 'The end date isn’t valid — try 16/12/2026 or pick from the calendar' };
+      if (!b.value) return { ok: false, el: end, msg: 'Choose the end date of the duration' };
+      if (b.value < a.value) return { ok: false, el: end, msg: 'The end date is before the start date' };
+      return { ok: true, start: a.value, end: b.value === a.value ? '' : b.value };
+    },
+  };
+  btnS.addEventListener('click', () => api.setMode(false));
+  btnR.addEventListener('click', () => { api.setMode(true); (sf.get().value ? end : start).focus(); });
+  return api;
+}
+
+/* ───────────────────────── rendering ───────────────────────── */
+const byDue = (a, b) => (a.due || Infinity) - (b.due || Infinity) || a.created - b.created;
+let tab = 'tasks';
+try { const t = localStorage.getItem('taskReminder.tab'); if (['tasks', 'notes', 'calendar'].includes(t)) tab = t; } catch (e) {}
+function setTab(t) {
+  tab = t; try { localStorage.setItem('taskReminder.tab', t); } catch (e) {}
+  closePop(); render();
+  if (t === 'notes') $('nBody').focus(); else if (t === 'tasks') $('title').focus();
+}
+$('tabTasks').addEventListener('click', () => setTab('tasks'));
+$('tabNotes').addEventListener('click', () => setTab('notes'));
+$('tabCal').addEventListener('click', () => setTab('calendar'));
+
+/* ── tags: lookups, filtering, pills, the tag input ── */
+const UNTAGGED = '__untagged__';
+const filters = { tasks: { sel: [], mode: 'any' }, notes: { sel: [], mode: 'any' } };       // lowercase tag keys; per tab, not saved
+function tagStats(items) {                      // [{ key, name, n }] most used first
+  const m = new Map();
+  for (const it of items) for (const t of it.tags || []) { const k = tagKey(t), e = m.get(k) || { key: k, name: t, n: 0 }; e.n++; m.set(k, e); }
+  return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name));
+}
+function canonTag(raw) {                        // a typed tag → the spelling already used elsewhere, if any
+  const c = cleanTag(raw); if (!c) return '';
+  for (const it of [...state.tasks, ...state.notes]) for (const t of it.tags || []) if (tagKey(t) === tagKey(c)) return t;
+  return c;
+}
+function matchesTags(it, f) {
+  if (!f.sel.length) return true;
+  const keys = (it.tags || []).map(tagKey);
+  if (f.sel[0] === UNTAGGED) return keys.length === 0;
+  return f.mode === 'all' ? f.sel.every(k => keys.includes(k)) : f.sel.some(k => keys.includes(k));
+}
+function toggleFilterTag(kind, key) {
+  const f = filters[kind];
+  if (key === UNTAGGED) f.sel = f.sel[0] === UNTAGGED ? [] : [UNTAGGED];             // "Untagged" can't be combined with real tags
+  else { const rest = f.sel.filter(k => k !== UNTAGGED); f.sel = rest.includes(key) ? rest.filter(k => k !== key) : [...rest, key]; }
+  render();
+}
+function tagRow(kind, tags) {                   // clickable pills on a card: click = filter by that tag
+  const sel = new Set(filters[kind].sel);
+  return h('div', { class: 'tagrow' }, tags.map(name => {
+    const on = sel.has(tagKey(name));
+    return h('button', { type: 'button', class: 'tag' + (on ? ' on' : ''), style: tagStyle(name), 'data-tag': tagKey(name), 'aria-pressed': String(on),
+      title: on ? 'Stop filtering by this tag' : 'Show only items with this tag', onclick: () => toggleFilterTag(kind, tagKey(name)) }, h('span', { dir: 'auto' }, '#' + name));
+  }));
+}
+function pruneFilter(kind) {
+  const f = filters[kind], items = kind === 'tasks' ? state.tasks : state.notes;
+  const have = new Set(tagStats(items).map(s => s.key)), untagged = items.some(i => !(i.tags || []).length);
+  f.sel = f.sel.filter(k => k === UNTAGGED ? untagged : have.has(k));
+}
+function renderFilter(kind) {
+  const host = $(kind === 'tasks' ? 'tasksFilter' : 'notesFilter'), f = filters[kind], items = kind === 'tasks' ? state.tasks : state.notes, word = kind === 'tasks' ? 'task' : 'note';
+  const stats = tagStats(items), untagged = items.filter(i => !(i.tags || []).length).length;
+  host.textContent = ''; host.className = '';
+  if (!stats.length) return;                                                          // no tags yet: no bar
+  host.className = 'card filterbar';
+  const chips = stats.map(s => {
+    const on = f.sel.includes(s.key);
+    return h('button', { type: 'button', class: 'tag' + (on ? ' on' : ''), style: tagStyle(s.name), 'data-tag': s.key, 'aria-pressed': String(on),
+      title: `Show ${word}s tagged #${s.name}`, onclick: () => toggleFilterTag(kind, s.key) }, h('span', { dir: 'auto' }, '#' + s.name), h('span', { class: 'n' }, String(s.n)));
+  });
+  if (untagged) { const on = f.sel[0] === UNTAGGED;
+    chips.push(h('button', { type: 'button', class: 'tag' + (on ? ' on' : ''), style: '--tc:#7d8590', 'data-tag': UNTAGGED, 'aria-pressed': String(on),
+      title: `Show ${word}s without any tag`, onclick: () => toggleFilterTag(kind, UNTAGGED) }, 'Untagged', h('span', { class: 'n' }, String(untagged)))); }
+  host.append(h('div', { class: 'fb-row' }, h('span', { class: 'fb-lbl' }, 'Filter by tag'), chips,
+    f.sel.length ? h('button', { type: 'button', class: 'ghost', id: kind + 'FilterClear', onclick: () => { f.sel = []; render(); } }, 'Clear filter') : null));
+  if (f.sel.filter(k => k !== UNTAGGED).length >= 2)
+    host.append(h('div', { class: 'fb-row' }, h('span', { class: 'fb-lbl' }, 'Show items with'),
+      h('div', { class: 'seg small', role: 'group', 'aria-label': 'Match any or all of the selected tags' },
+        h('button', { type: 'button', id: kind + 'ModeAny', 'aria-pressed': String(f.mode === 'any'), onclick: () => { f.mode = 'any'; render(); } }, 'Any selected tag'),
+        h('button', { type: 'button', id: kind + 'ModeAll', 'aria-pressed': String(f.mode === 'all'), onclick: () => { f.mode = 'all'; render(); } }, 'All selected tags'))));
+  if (f.sel.length) {
+    const shown = items.filter(i => matchesTags(i, f)).length, now = Date.now();
+    const hiddenAttn = kind === 'tasks' ? state.tasks.filter(t => !t.done && needsAttention(t, now) && !matchesTags(t, f)).length : 0;
+    host.append(h('div', { class: 'fb-row' }, h('span', { class: 'fb-note', id: kind + 'FilterCount' }, `Showing ${shown} of ${items.length} ${word}${items.length === 1 ? '' : 's'}`),
+      hiddenAttn ? h('span', { class: 'fb-note warn', id: 'hiddenAttn' }, `· ⏰ ${hiddenAttn} needing attention ${hiddenAttn === 1 ? 'is' : 'are'} hidden by this filter`) : null));
+  }
+}
+// Tag box used by both add forms and both edit dialogs: chips + a text box (Enter or comma adds) + one-click suggestions from tags already in use.
+function tagInput(host) {
+  let tags = [];
+  const input = h('input', { type: 'text', maxlength: '60', dir: 'auto', autocomplete: 'off', placeholder: 'Add tags…  (Enter or comma)', 'aria-label': 'Add a tag' });
+  const box = h('div', { class: 'tagbox' }), sug = h('div', { class: 'tag-sug' });
+  host.append(box, sug);
+  const api = {
+    draw() {
+      const focused = document.activeElement === input;
+      box.textContent = '';
+      tags.forEach(name => box.append(h('span', { class: 'tag', style: tagStyle(name) }, h('span', { dir: 'auto' }, '#' + name),
+        h('button', { type: 'button', class: 'x', title: 'Remove this tag', 'aria-label': 'Remove tag ' + name, onclick: () => { tags = tags.filter(t => t !== name); api.draw(); input.focus(); } }, '×'))));
+      box.append(input); if (focused) input.focus();
+      api.drawSug();
+    },
+    drawSug() {
+      sug.textContent = '';
+      const q = cleanTag(input.value).toLowerCase(), have = new Set(tags.map(tagKey));
+      const list = tagStats([...state.tasks, ...state.notes]).filter(s => !have.has(s.key) && (!q || s.key.includes(q))).slice(0, 10);
+      if (list.length) sug.append(h('span', {}, q ? 'Matching:' : 'Your tags:'),
+        ...list.map(s => h('button', { type: 'button', class: 'tag', style: tagStyle(s.name), 'data-sug': s.key, onclick: () => { api.add(s.name); input.focus(); } }, h('span', { dir: 'auto' }, '#' + s.name))));
+    },
+    add(raw) {
+      let full = false;
+      for (const piece of String(raw).split(/[,،;؛\n]+/)) {
+        const c = canonTag(piece); if (!c || tags.some(t => tagKey(t) === tagKey(c))) continue;
+        if (tags.length >= MAX_TAGS) { full = true; break; }
+        tags.push(tags.find(t => tagKey(t) === tagKey(c)) || c);
+      }
+      input.value = ''; api.draw(); if (full) toast(`Up to ${MAX_TAGS} tags per card`);
+    },
+    get() { if (input.value.trim()) api.add(input.value); return [...tags]; },        // text still waiting in the box counts too
+    set(list) { tags = [...list]; input.value = ''; api.draw(); },
+    clear() { api.set([]); },
+  };
+  input.addEventListener('keydown', e => {
+    if (e.isComposing) return;
+    if ((e.key === 'Enter' && input.value.trim()) || e.key === ',' || e.key === '،') { e.preventDefault(); api.add(input.value); }
+    else if (e.key === 'Backspace' && !input.value && tags.length) { tags.pop(); api.draw(); input.focus(); }
+  });
+  input.addEventListener('input', () => api.drawSug());
+  api.draw(); return api;
+}
+
+function taskRow(t, kind, now) {
+  const overdue = isOverdue(t, now);
+  const soon = !t.done && t.due && !overdue && t.due - now < DAY;
+  const cls = ['row', kind === 'attn' ? 'attn' : '', overdue ? 'overdue' : '', soon ? 'soon' : '', t.done ? 'isdone' : '', t.color ? 'custom' : ''].filter(Boolean).join(' ');
+
+  const check = t.done
+    ? h('button', { class: 'check checked', title: 'Mark as not done', 'aria-label': 'Mark as not done', onclick: () => reopen(t.id) }, '✓')
+    : h('button', { class: 'check', title: 'Mark as done', 'aria-label': 'Mark as done', onclick: () => markDone(t.id) }, '✓');
+
+  const meta = h('div', { class: 'meta' });
+  if (t.done) meta.append(`Done ${fmtDate(t.doneAt)}`);
+  else if (t.due) {
+    meta.append(h('span', { class: 'pill ' + (overdue ? 'overdue' : soon ? 'soon' : '') }, relText(t, now)));
+    meta.append(fmtDate(t.due));
+    if (t.snoozeUntil > now) meta.append(`· snoozed until ${fmtDate(t.snoozeUntil)}`);
+  } else meta.append('No deadline');
+
+  const actions = kind === 'attn' ? h('div', { class: 'actions' },
+    overdue ? null : h('button', { class: 'main', onclick: () => gotIt(t.id) }, 'Got it'),
+    h('button', { onclick: () => snooze(t.id, Date.now() + HOUR) }, 'Snooze 1 h'),
+    h('button', { onclick: () => snooze(t.id, tomorrowMorning()) }, 'Snooze to tomorrow')) : null;
+
+  const tools = h('div', { class: 'tools' },
+    t.done ? null : colorBtn(t.color, c => setTaskColor(t.id, c)),
+    t.done ? null : h('button', { title: 'Edit', 'aria-label': 'Edit', onclick: () => openEdit(t.id) }, '✎'),
+    h('button', { title: 'Delete', 'aria-label': 'Delete', onclick: () => removeTask(t.id) }, '✕'));
+
+  return h('div', { class: cls, style: t.color ? `--oc:${t.color}` : null }, check,
+    h('div', { class: 'body' },
+      h('div', { class: 't-title', dir: 'auto' }, t.title),
+      t.notes ? h('div', { class: 't-notes', dir: 'auto' }, t.notes) : null,
+      t.tags.length ? tagRow('tasks', t.tags) : null,
+      meta, actions),
+    tools);
+}
+function section(title, tasks, kind, now, extraClass) {
+  return h('section', { class: extraClass || '' },
+    h('div', { class: 'sec-h' }, title, h('span', { class: 'count' }, tasks.length)),
+    h('div', { class: 'list' }, tasks.map(t => taskRow(t, kind, now))));
+}
+
+function noteCard(n) {
+  return h('div', { class: ['note', n.pinned ? 'pinned' : '', n.color ? 'custom' : ''].filter(Boolean).join(' '), style: n.color ? `--oc:${n.color}` : null },
+    h('div', { class: 'n-head' },
+      n.title ? h('div', { class: 'n-title', dir: 'auto' }, n.title) : null,
+      h('div', { class: 'tools' },
+        h('button', { title: n.pinned ? 'Unpin' : 'Pin to top', 'aria-label': n.pinned ? 'Unpin' : 'Pin to top', 'aria-pressed': String(n.pinned), onclick: () => togglePin(n.id) }, '📌'),
+        colorBtn(n.color, c => setNoteColor(n.id, c)),
+        h('button', { title: 'Edit', 'aria-label': 'Edit', onclick: () => openNoteEdit(n.id) }, '✎'),
+        h('button', { title: 'Delete', 'aria-label': 'Delete', onclick: () => removeNote(n.id) }, '✕'))),
+    n.body ? h('div', { class: 'n-body', dir: 'auto' }, n.body) : null,
+    n.tags.length ? tagRow('notes', n.tags) : null,
+    h('div', { class: 'n-meta' }, n.date ? h('span', { class: 'n-date' }, '📅 ' + (n.endDate ? fmtRange(n) : fmtYMD(n.date))) : null, `Edited ${fmtDate(n.updated)}`));
+}
+function renderNotes() {
+  const q = $('nSearch').value.trim().toLowerCase();
+  const match = n => matchesTags(n, filters.notes) && (!q || (n.title + '\n' + n.body + '\n' + n.tags.map(t => '#' + t).join(' ') + '\n' + (n.date ? toDMY(n.date) + ' ' + n.date + (n.endDate ? ' ' + toDMY(n.endDate) + ' ' + n.endDate : '') : '')).toLowerCase().includes(q));
+  const byNew = (a, b) => b.updated - a.updated;
+  const pinned = state.notes.filter(n => n.pinned && match(n)).sort(byNew);
+  const others = state.notes.filter(n => !n.pinned && match(n)).sort(byNew);
+  const root = $('noteLists'); root.textContent = '';
+  const sec = (title, list) => h('section', {}, h('div', { class: 'sec-h' }, title, h('span', { class: 'count' }, list.length)),
+    h('div', { class: 'notes-grid' }, list.map(noteCard)));
+  if (!state.notes.length) root.append(h('div', { class: 'empty' }, 'No notes yet. Jot something down above — pin the ones you want to keep on top.'));
+  else if (!pinned.length && !others.length) root.append(h('div', { class: 'empty' }, 'No notes match your search or the selected tags.'));
+  if (pinned.length) root.append(sec('📌 Pinned', pinned));
+  if (others.length) root.append(sec(pinned.length ? 'Other notes' : 'Notes', others));
+}
+
+/* calendar tab */
+const cal = { y: new Date().getFullYear(), m: new Date().getMonth(), sel: toYMD(Date.now()) };
+const notesOn = ymd => state.notes.filter(n => n.date && n.date <= ymd && ymd <= (n.endDate || n.date));   // single-date notes and durations
+function fmtRange(n) {                          // "5 Dec → 10 Dec 2026 · 6 days"
+  const a = ymdToDate(n.date), b = ymdToDate(n.endDate || n.date), days = Math.round((b - a) / DAY) + 1, sameYear = a.getFullYear() === b.getFullYear();
+  const f = (d, y) => d.toLocaleDateString(DATE_LOCALE(), y ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+  return isAR() ? `${f(a, !sameYear)} ← ${f(b, true)} · ${arN(days, AR_DAYS)}` : `${f(a, !sameYear)} → ${f(b, true)} · ${days} days`;
+}
+function dayVisual(ymd) {                       // priority: colour set on the day  >  custom colours of the notes covering it  >  calendar default
+  if (state.dayColors[ymd]) return { colors: [state.dayColors[ymd]], src: 'day' };
+  const colors = [];                            // one entry per distinct colour, earliest-starting note first
+  notesOn(ymd).filter(n => n.color).sort((a, b) => a.date.localeCompare(b.date) || a.created - b.created).forEach(n => { if (!colors.includes(n.color)) colors.push(n.color); });
+  return colors.length ? { colors, src: 'note' } : { colors: [], src: 'default' };
+}
+function dayStyle(cols) {                       // one colour: tinted cell.  Several: the cell is split between them (+ a solid strip on top)
+  if (!cols.length) return null;
+  let s = `--oc:${cols[0]}`;
+  if (cols.length > 1) {
+    const n = cols.length, seg = f => cols.map((c, i) => `${f(c)} ${(i * 100 / n).toFixed(2)}% ${((i + 1) * 100 / n).toFixed(2)}%`).join(',');
+    s += `;--mbg:linear-gradient(135deg,${seg(c => `color-mix(in srgb,${c} 40%,var(--card))`)});--mbar:linear-gradient(90deg,${seg(c => c)})`;
+  }
+  return s;
+}
+function cellLines(hs, nn) {                    // up to two short text lines inside a calendar day
+  const all = [...hs.map(holName), ...nn.map(n => n.title || n.body.split('\n')[0])].filter(Boolean);
+  return all.length > 2 ? [all[0], `+${all.length - 1} more`] : all;
+}
+function nextHoliday() {
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  for (let i = 0; i <= 400; i++) {
+    const ymd = toYMD(addDays(t0.getTime(), i)), hs = holidaysOn(ymd).filter(x => x.status !== 'custom');
+    if (hs.length) return { ymd, name: holName(hs[0]), days: i, status: hs[0].status };
+  }
+  return null;
+}
+const isDur = n => !!(n.date && n.endDate && n.endDate > n.date);                   // a note with a real duration (start and end day)
+function weekLanes(first, last) {                // rows for one calendar week: each duration note keeps ONE row for the whole week, so its line stays connected
+  const inWeek = state.notes.filter(n => isDur(n) && n.date <= last && n.endDate >= first);
+  const cs = n => n.date < first ? first : n.date, ce = n => n.endDate > last ? last : n.endDate;      // the part of the note inside this week
+  inWeek.sort((a, b) => cs(a).localeCompare(cs(b)) || ce(b).localeCompare(ce(a)) || a.date.localeCompare(b.date) || a.created - b.created);
+  const busyUntil = [], lane = new Map();
+  for (const n of inWeek) { let i = busyUntil.findIndex(e => e < cs(n)); if (i < 0) i = busyUntil.length; busyUntil[i] = ce(n); lane.set(n.id, i); }
+  return lane;
+}
+const LANE_H = { 1: 9, 2: 6, 3: 5, 4: 4 };       // line thickness (px) by number of rows: more rows = thinner lines
+function taskLines(tt) {                         // up to 4 tasks as lines: 1 = full width, 2 = two halves, 3 = + a full line above, 4 = two rows of halves; more = a count
+  const now = Date.now(), list = [...tt].sort(byDue), n = list.length, tip = t => `${timeOf(t.due)}  ${t.title}`;
+  if (n > 4) return h('span', { class: 'tkl r1' }, h('span', { class: 'tkr' },
+    h('span', { class: 'tk lbl' + (list.some(t => t.due < now) ? ' over' : ''), dir: 'auto', title: list.map(tip).join('\n') }, isAR() ? arN(n, AR_TASKS) : `${n} tasks`)));
+  const rows = n === 1 ? [[0]] : n === 2 ? [[0, 1]] : n === 3 ? [[0, 1], [2]] : [[0, 1], [2, 3]];
+  return h('span', { class: 'tkl r' + rows.length }, rows.map(r => h('span', { class: 'tkr' }, r.map(i => h('span', { class: 'tk' + (list[i].due < now ? ' over' : ''), dir: 'auto', title: tip(list[i]) }, list[i].title)))));
+}
+function renderCalendar() {
+  const root = $('calRoot'); root.textContent = '';
+  const todayS = toYMD(Date.now());
+  const tasksBy = {};
+  state.tasks.forEach(t => { if (t.due && !t.done) (tasksBy[toYMD(t.due)] ||= []).push(t); });
+
+  const years = []; for (let y = 2024; y <= 2040; y++) years.push(y);
+  const move = (dm) => { cal.m += dm; if (cal.m < 0) { cal.m = 11; cal.y--; } if (cal.m > 11) { cal.m = 0; cal.y++; } renderCalendar(); };
+  root.append(h('div', { class: 'cal-bar' },
+    h('button', { class: 'nav', 'aria-label': 'Previous month', onclick: () => move(-1) }, '‹'),
+    h('select', { 'aria-label': 'Month', id: 'calMonth', onchange: e => { cal.m = +e.target.value; renderCalendar(); } }, MONTHS.map((n, i) => h('option', { value: String(i), selected: i === cal.m }, monthName(i)))),
+    h('select', { 'aria-label': 'Year', id: 'calYear', onchange: e => { cal.y = +e.target.value; renderCalendar(); } }, years.map(y => h('option', { value: String(y), selected: y === cal.y }, String(y)))),
+    h('button', { class: 'nav', 'aria-label': 'Next month', onclick: () => move(1) }, '›'),
+    h('span', { class: 'grow' }),
+    h('button', { class: 'ghost', id: 'calToday', onclick: () => { const d = new Date(); cal.y = d.getFullYear(); cal.m = d.getMonth(); cal.sel = toYMD(d); renderCalendar(); } }, 'Today')));
+
+  const hiddenN = edits().hidden.length;
+  root.append(h('div', { class: 'legend' },
+    h('span', {}, h('i', { style: 'background:color-mix(in srgb,#e5484d 30%,var(--card))' }), 'National'),
+    h('span', {}, h('i', { style: 'background:color-mix(in srgb,#30a46c 30%,var(--card))' }), 'Religious'),
+    h('span', {}, h('i', { style: 'border-style:dashed' }), 'Expected (not announced yet)'),
+    h('span', {}, h('i', { style: 'background:color-mix(in srgb,var(--wk) 30%,var(--card));border-color:var(--wk)' }), 'Weekend (Fri–Sat)'),
+    h('span', {}, h('i', { style: 'background:var(--accent);border-radius:50%' }), 'Note'),
+    h('span', {}, h('i', { style: 'background:var(--accent);width:22px;height:5px;border:0;border-radius:2px;vertical-align:3px' }), 'Note with a duration (line on top)'),
+    h('span', {}, h('i', { style: 'background:linear-gradient(135deg,#3e63dd 50%,#e5a50a 50%)' }), 'Overlapping notes'),
+    h('span', {}, h('i', { style: 'background:var(--warn);width:22px;height:5px;border:0;border-radius:2px;vertical-align:3px' }), 'Task due (line at the bottom)'),
+    hiddenN ? h('button', { onclick: () => { edits().hidden = []; save(); render(); } }, `Restore ${hiddenN} hidden holiday${hiddenN > 1 ? 's' : ''}`) : null));
+
+  const grid = h('div', { class: 'cal-grid', role: 'grid', 'aria-label': `${monthName(cal.m)} ${cal.y}` },
+    dowNames().map((n, i) => h('div', { class: 'cal-dow' + (i >= 5 ? ' wk' : ''), style: `grid-row:1;grid-column:${i + 1}` }, n)));
+  /* Every cell and every note line is placed on the grid explicitly (row / column), so a note's line can be ONE piece that runs
+     across all the days of a week it covers: perfectly continuous, no seams at the cell borders. */
+  const cells = monthCells(cal.y, cal.m), weekTop = [];
+  for (let w = 0; w < 6; w++) {
+    const days = cells.slice(w * 7, w * 7 + 7), lanes = weekLanes(days[0].ymd, days[6].ymd);
+    const durOn = ymd => state.notes.filter(n => isDur(n) && n.date <= ymd && ymd <= n.endDate).sort((a, b) => lanes.get(a.id) - lanes.get(b.id));
+    const tooMany = list => list.length > 4 || list.some(n => lanes.get(n.id) >= 4);           // too many to draw as lines: show a count instead
+    let rows = 0, label = false;
+    days.forEach(c => { const l = durOn(c.ymd); if (!l.length) return; if (tooMany(l)) label = true; else rows = Math.max(rows, ...l.map(n => lanes.get(n.id) + 1)); });
+    const lh = LANE_H[Math.min(rows, 4)] || 9, topH = Math.max(rows ? rows * lh + rows - 1 : 0, label ? 13 : 0);
+    weekTop.push({ rows, label, lanes, durOn, tooMany, lh, reserve: topH ? topH + 2 : 0, days });
+  }
+  const selectDay = c => { cal.sel = c.ymd; if (!c.inMonth) { cal.y = c.d.getFullYear(); cal.m = c.d.getMonth(); } renderCalendar(); };
+  cells.forEach((c, ci) => {
+    const hs = holidaysOn(c.ymd), v = dayVisual(c.ymd), nn = notesOn(c.ymd), tt = tasksBy[c.ymd] || [];
+    const w = Math.floor(ci / 7), wt = weekTop[w], dur = wt.durOn(c.ymd);
+    const lbl = dur.length && wt.tooMany(dur) ? h('span', { class: 'nlbl', dir: 'auto', title: dur.map(n => n.title || n.body.slice(0, 40)).join('\n') }, isAR() ? arN(dur.length, AR_NOTES) : `${dur.length} notes`) : null;
+    const dots = nn.filter(n => !isDur(n)).length;
+    const kind = hs.find(x => x.kind === 'national') ? 'national' : hs.find(x => x.kind === 'religious') ? 'religious' : hs.length ? 'custom' : '';
+    const cls = ['cal-cell', c.inMonth ? '' : 'out', isWeekend(c.d) ? 'weekend' : '', kind ? 'hol-' + kind : '', hs.length && hs.every(x => x.status === 'expected') ? 'expected' : '',
+      v.colors.length ? 'custom' : '', v.colors.length > 1 ? 'multi' : '', c.ymd === todayS ? 'today' : '', c.ymd === cal.sel ? 'sel' : ''].filter(Boolean).join(' ');
+    grid.append(h('button', {
+      class: cls, style: [dayStyle(v.colors), `grid-row:${w + 2}`, `grid-column:${ci % 7 + 1}`, wt.reserve ? `--top:${wt.reserve}px` : ''].filter(Boolean).join(';'),
+      'data-date': c.ymd, 'data-src': v.src, 'data-colors': v.colors.join(','), role: 'gridcell',
+      title: hs.map(x => isAR() ? holName(x) : x.name + (x.ar ? ' — ' + x.ar : '')).join('\n') || null, 'aria-label': fmtYMDlong(c.ymd) + (hs.length ? ' — ' + hs.map(holName).join(', ') : ''),
+      onclick: () => selectDay(c),
+    },
+      lbl,
+      h('span', { class: 'cd-num' }, String(c.d.getDate())),
+      cellLines(hs, nn).map(t => h('span', { class: 'cd-hol', dir: 'auto' }, t)),
+      (dots || tt.length) ? h('span', { class: 'cd-foot' }, dots ? h('span', { class: 'mks' }, h('span', { class: 'mk-n' })) : null, tt.length ? taskLines(tt) : null) : null));
+  });
+  weekTop.forEach((wt, w) => {                                    // one continuous line per note per week (a count-label day interrupts it)
+    for (const n of state.notes.filter(x => wt.lanes.has(x.id))) {
+      const lane = wt.lanes.get(n.id), runs = []; let run = null;
+      wt.days.forEach((c, i) => {
+        const on = n.date <= c.ymd && c.ymd <= n.endDate && !wt.tooMany(wt.durOn(c.ymd));
+        if (on) { if (run) run.i1 = i; else runs.push(run = { i0: i, i1: i }); } else run = null;
+      });
+      for (const r of runs) {
+        const first = wt.days[r.i0].ymd === n.date, last = wt.days[r.i1].ymd === n.endDate, tip = `${n.title || n.body.slice(0, 40)} · ${fmtRange(n)}`;
+        grid.append(h('div', { class: 'nbar' + (first ? ' first' : '') + (last ? ' last' : ''), role: 'img', 'aria-label': tip, title: tip, 'data-note': n.id,
+          style: `grid-row:${w + 2};grid-column:${r.i0 + 1}/${r.i1 + 2};--sc:${n.color || 'var(--accent)'};height:${wt.lh}px;margin-top:${3 + lane * (wt.lh + 1)}px`,
+          onclick: ev => {                                        // a click on the line selects the day under the pointer
+            const b = ev.currentTarget.getBoundingClientRect(), span = r.i1 - r.i0 + 1; let f = (ev.clientX - b.left) / b.width; if (isAR()) f = 1 - f;
+            selectDay(wt.days[r.i0 + Math.min(span - 1, Math.max(0, Math.floor(f * span)))]);
+          } }));
+      }
+    }
+  });
+  root.append(grid);
+
+  /* detail for the selected day */
+  const d = cal.sel, hs = holidaysOn(d), nn = notesOn(d), tt = tasksBy[d] || [], hj = hijriText(d);
+  const addLabel = () => { const el = $('calLabel'), v = el.value.trim(); if (!v) return; edits().added.push({ id: uid(), date: d, name: v.slice(0, 80) }); save(); render(); };
+  root.append(h('div', { class: 'card cal-detail', id: 'calDetail' },
+    h('div', {}, h('h3', { class: 'cd-title' }, fmtYMDlong(d)),
+      h('div', { class: 'cd-sub' }, [isWeekend(ymdToDate(d)) ? 'Weekend in Kuwait (Friday–Saturday)' : '', hj ? `≈ ${hj} (Umm al-Qura; Kuwait may differ by a day)` : ''].filter(Boolean).map(tr).join(' · '))),
+    h('div', {}, h('div', { class: 'cd-h' }, 'Holidays & labels'),
+      h('div', { class: 'cd-list' },
+        hs.length ? hs.map(x => h('div', { class: 'cd-item' },
+          h('span', { class: 'badge ' + (x.status === 'expected' ? 'exp' : x.status === 'custom' ? 'cus' : '') }, x.status === 'official' ? 'Official' : x.status === 'fixed' ? 'Official (fixed)' : x.status === 'expected' ? 'Expected' : 'Custom'),
+          h('span', { dir: 'auto' }, holName(x)), x.ar && !isAR() ? h('span', { class: 'ar', dir: 'rtl' }, x.ar) : null,
+          h('button', { class: 'x', title: x.status === 'custom' ? 'Delete' : 'Hide this holiday', 'aria-label': x.status === 'custom' ? 'Delete label' : 'Hide holiday', onclick: () => {
+            if (x.status === 'custom') edits().added = edits().added.filter(a => a.id !== x.id); else edits().hidden.push(x.date + '|' + x.name);
+            save(); render(); } }, '✕'),
+          x.note ? h('span', { class: 'cd-sub', style: 'flex-basis:100%' }, x.note) : null))
+          : h('div', { class: 'cd-sub' }, 'No holiday on this day.')),
+      h('div', { class: 'cd-add', style: 'margin-top:8px' },
+        h('input', { type: 'text', id: 'calLabel', dir: 'auto', maxlength: '80', placeholder: 'Add a holiday or label for this day…', 'aria-label': 'Add a holiday or label', onkeydown: e => { if (e.key === 'Enter') { e.preventDefault(); addLabel(); } } }),
+        h('button', { class: 'ghost', id: 'calLabelAdd', onclick: addLabel }, 'Add'))),
+    h('div', {}, h('div', { class: 'cd-h' }, 'Day colour ' + (state.dayColors[d] ? '' : '(automatic)')),
+      swatches(state.dayColors[d], c => setDayColor(d, c))),
+    h('div', {}, h('div', { class: 'cd-h' }, `Notes on this day (${nn.length})`),
+      h('div', { class: 'cd-list' }, nn.map(n => h('button', { class: 'cd-note', style: n.color ? `--oc:${n.color}` : null, onclick: () => openNoteEdit(n.id) },
+        h('span', { class: 'sq' }), h('span', { dir: 'auto' }, n.title || n.body.slice(0, 70) || tr('(empty note)')), n.endDate ? h('span', { class: 'cd-sub' }, fmtRange(n)) : null))),
+      h('div', { style: 'margin-top:8px' }, h('button', { class: 'ghost', id: 'calAddNote', onclick: () => { setTab('notes'); noteWhen.set(d, ''); $('nBody').focus(); } }, '＋ Add a note for this day'))),
+    tt.length ? h('div', {}, h('div', { class: 'cd-h' }, `Tasks due this day (${tt.length})`),
+      h('div', { class: 'cd-list' }, tt.sort(byDue).map(t => h('div', { class: 'cd-item' }, h('span', { class: 'mk-t' }), h('span', { dir: 'auto' }, t.title), h('span', { class: 'cd-sub' }, timeOf(t.due)))))) : null,
+    h('div', { class: 'about' }, 'Kuwait has no single published holiday file: the Civil Service Commission and the Cabinet announce each holiday separately. 2026 shows what was announced; later Islamic holidays are calculated and marked “Expected” until announced. Hide or add anything above to match the latest announcement.')));
+}
+
+function render() {
+  if ((state.settings.lang === 'ar' ? 'ar' : 'en') !== LANG) applyLang();       // e.g. a backup in the other language was imported
+  const now = Date.now();
+  $('panelTasks').hidden = tab !== 'tasks'; $('panelNotes').hidden = tab !== 'notes'; $('panelCal').hidden = tab !== 'calendar';
+  document.querySelector('.wrap').classList.toggle('wide', tab === 'calendar');
+  [['tabTasks', 'tasks'], ['tabNotes', 'notes'], ['tabCal', 'calendar']].forEach(([id, t]) => $(id).setAttribute('aria-selected', String(tab === t)));
+  pruneFilter('tasks'); pruneFilter('notes');                  // forget selected tags that no card uses any more BEFORE filtering with them
+  const open = state.tasks.filter(t => !t.done);
+  const attnAll = open.filter(t => needsAttention(t, now)).sort(byDue);          // the badge, window title and tray count ALL of these, whatever the tag filter says
+  const ids = new Set(attnAll.map(t => t.id));
+  const vis = t => matchesTags(t, filters.tasks);
+  const attn = attnAll.filter(vis);
+  const upcoming = open.filter(t => t.due && !ids.has(t.id) && vis(t)).sort(byDue);
+  const nodue = open.filter(t => !t.due && vis(t)).sort((a, b) => a.created - b.created);
+  const done = state.tasks.filter(t => t.done && vis(t)).sort((a, b) => b.doneAt - a.doneAt);
+
+  const overdueN = open.filter(t => isOverdue(t, now)).length;
+  const soonN = open.filter(t => t.due && t.due > now && t.due - now < DAY).length;
+  document.title = attnAll.length ? `(${attnAll.length}) ${appName()}` : appName();
+  $('cntTasks').textContent = attnAll.length ? `⏰ ${attnAll.length}` : open.length;     // red badge shows even while another tab is open
+  $('cntTasks').classList.toggle('alert', attnAll.length > 0); $('cntTasks').title = attnAll.length ? `${attnAll.length} need attention` : '';
+  $('cntNotes').textContent = state.notes.length;
+  if (desktop && attnAll.length !== lastAttn) { lastAttn = attnAll.length; try { desktop.setAttention(attnAll.length); } catch (e) {} }
+
+  if (tab === 'tasks') {
+    $('summary').textContent = open.length
+      ? [`${open.length} open`, overdueN ? `${overdueN} overdue` : '', soonN ? `${soonN} due in the next 24 h` : ''].filter(Boolean).map(tr).join(' · ')
+      : 'Nothing pending';
+    renderFilter('tasks');
+    const root = $('lists'); const keepOpen = root.querySelector('details.done-sec')?.open;
+    root.textContent = '';
+    if (!state.tasks.length) root.append(h('div', { class: 'empty' }, 'No tasks yet. Type one above, pick a deadline (for example “In 1 week”) and press Add task.'));
+    else if (!attn.length && !upcoming.length && !nodue.length && !done.length) root.append(h('div', { class: 'empty' }, 'No tasks have the selected tags.'));
+    if (attn.length) root.append(section('Needs attention', attn, 'attn', now, 'sec-attn'));
+    if (upcoming.length) root.append(section('Coming up', upcoming, 'normal', now));
+    if (nodue.length) root.append(section('No deadline', nodue, 'normal', now));
+    if (done.length) {
+      const dd = h('details', { class: 'done-sec' },
+        h('summary', {}, h('div', { class: 'sec-h' }, 'Completed', h('span', { class: 'count' }, done.length))),
+        h('div', { class: 'list' }, done.map(t => taskRow(t, 'done', now))),
+        h('div', { class: 'done-tools' }, h('button', { class: 'ghost', onclick: clearCompleted }, 'Clear completed')));
+      if (keepOpen || (filters.tasks.sel.length && !attn.length && !upcoming.length && !nodue.length)) dd.open = true;     // matches are all completed: show them
+      root.append(h('section', {}, dd));
+    }
+  } else if (tab === 'notes') {
+    renderFilter('notes'); renderNotes();
+    $('summary').textContent = state.notes.length
+      ? [`${state.notes.length} note${state.notes.length === 1 ? '' : 's'}`, state.notes.some(n => n.pinned) ? `${state.notes.filter(n => n.pinned).length} pinned` : ''].filter(Boolean).map(tr).join(' · ')
+      : 'No notes yet';
+  } else {
+    renderCalendar();
+    const nh = nextHoliday();
+    $('summary').textContent = nh && isAR() ? `الإجازة القادمة: ${nh.name} — ${fmtYMD(nh.ymd)}${nh.days === 0 ? ' (اليوم)' : ` (بعد ${arN(nh.days, AR_DAYS)})`}${nh.status === 'expected' ? ' · متوقعة' : ''}`
+      : nh ? `Next holiday: ${nh.name} — ${fmtYMD(nh.ymd)}${nh.days === 0 ? ' (today)' : ` (in ${nh.days} day${nh.days === 1 ? '' : 's'})`}${nh.status === 'expected' ? ' · expected' : ''}` : 'Kuwait calendar';
+  }
+  renderFooter(); renderBanners();
+  addTags.drawSug(); nTags.drawSug();                                  // keep the "your tags" suggestions current
+}
+let lastAttn = -1;
+
+function renderFooter() {
+  const hhmm = () => clockText(lastSaved);
+  if (desktop) $('saveInfo').textContent = !diskOk ? '⚠ NOT saved — the data file cannot be written'
+    : `Saved in ${dataPath.split(/[\\/]/).pop() || 'your data file'}${lastSaved ? ' · ' + hhmm() : ''} · works offline`;
+  else $('saveInfo').textContent = storageOk
+    ? (lastSaved ? `Saved on this PC · ${clockText(lastSaved)} · works offline` : 'Saved on this PC · works offline')
+    : '⚠ Browser storage is blocked — tasks are NOT being saved';
+  const b = $('backupInfo'); b.textContent = '';
+  if (backup.status === 'ok') b.append(`Backup file: ${backup.name} ✓`);
+  else if (backup.status === 'needs-permission') b.append(h('button', { onclick: reconnectBackup }, `Reconnect backup file (${backup.name})`));
+  else if (backup.status === 'error') b.append('⚠ Backup file could not be written');
+  else if (window.showSaveFilePicker && !desktop) b.append(h('button', { onclick: linkBackup }, 'Set up an auto-backup file'));
+}
+function renderBanners() {
+  const box = $('banners'); box.textContent = '';
+  if (!storageOk && !desktop) box.append(h('div', { class: 'banner bad' }, h('span', {}, 'This browser is blocking local storage, so tasks cannot be saved here. Set up a backup file or use a normal (non-private) window.')));
+  if (desktop && !diskOk) box.append(h('div', { class: 'banner bad', id: 'diskBanner' }, h('span', {}, `Your changes are NOT being saved: the data file${dataPath ? ' (' + dataPath + ')' : ''} cannot be written. Check that its folder is not read-only, full or locked by another program. Use Settings → Export to keep a copy meanwhile.`)));
+  if (recovered) box.append(h('div', { class: 'banner warn' }, h('span', {}, 'Your tasks were restored from the automatic safety copy.'), h('button', { onclick: () => { recovered = false; renderBanners(); } }, 'OK')));
+  if (startedEmpty && backup.status === 'needs-permission')
+    box.append(h('div', { class: 'banner warn' }, h('span', {}, `No tasks found in this browser, but a backup file (${backup.name}) is linked.`), h('button', { onclick: reconnectBackup }, 'Restore from backup')));
+  if (!desktop && 'Notification' in window && Notification.permission === 'default')
+    box.append(h('div', { class: 'banner' }, h('span', {}, 'Turn on desktop notifications so reminders pop up even when this window is in the background.'), h('button', { onclick: askNotif }, 'Turn on')));
+}
+
+/* ───────────────────────── add task form ───────────────────────── */
+const CHIPS = [
+  { id: 'none', label: 'No deadline' },
+  { id: 'today', label: 'Today' },
+  { id: 'tomorrow', label: 'Tomorrow' },
+  { id: '3d', label: 'In 3 days' },
+  { id: '7d', label: 'In 1 week' },
+  { id: '14d', label: 'In 2 weeks' },
+  { id: 'custom', label: 'Pick date…' },
+];
+let chip = '7d';
+const dueField = bindDateField($('dueDate'), $('dueCalBtn'), () => renderChips());
+$('dueTime').addEventListener('input', () => renderChips());
+function dueForChip(id) {
+  const now = Date.now(), T = state.settings.defaultTime;
+  switch (id) {
+    case 'none': return null;
+    case 'today': { const d = atTime(now, T); return d > now + 5 * MIN ? d : atTime(now, '23:59:59'); }
+    case 'tomorrow': return atTime(addDays(now, 1), T);
+    case '3d': return atTime(addDays(now, 3), T);
+    case '7d': return atTime(addDays(now, 7), T);
+    case '14d': return atTime(addDays(now, 14), T);
+    case 'custom': { const r = dueField.get(); return r.ok && r.value ? combine(r.value, $('dueTime').value || T) : null; }
+  }
+}
+function renderChips() {
+  const box = $('chips'); box.textContent = '';
+  for (const c of CHIPS) box.append(h('button', { type: 'button', class: 'chip', 'aria-pressed': String(chip === c.id), onclick: () => selectChip(c.id) }, c.label));
+  $('customDue').hidden = chip !== 'custom';
+  $('dueTimeHint').textContent = `No time chosen → ${state.settings.defaultTime} is used (change it in Settings ⚙).`;
+  const due = dueForChip(chip);
+  let txt = chip === 'none' ? tr('No deadline') : due ? tr(`Deadline: ${fmtDate(due)}`) : tr('Pick a date');
+  if (due) { const y = toYMD(due), hs = holidaysOn(y); if (hs.length) txt += ` · ${holName(hs[0])}`; else if (isWeekend(due)) txt += ' · ' + tr('weekend'); }
+  $('duePreview').textContent = txt;
+}
+function selectChip(id) {
+  chip = id;
+  if (id === 'custom' && !$('dueDate').value) dueField.set(toYMD(dueForChip('7d')));
+  renderChips();
+  if (id === 'custom') $('dueDate').focus();
+}
+const addTags = tagInput($('addTags'));
+$('addForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const title = $('title').value.trim(); if (!title) return;
+  if (chip === 'custom' && !dueField.get().value) { $('dueDate').classList.add('bad'); $('dueDate').focus(); toast('Type a date like 16/12/2026, or pick one from the calendar'); return; }
+  const due = dueForChip(chip);
+  const t = addTask(title, $('notes').value, due, addTags.get()), hidden = !matchesTags(t, filters.tasks);
+  addTags.clear(); $('title').value = ''; $('notes').value = ''; chip = '7d'; dueField.set(''); $('dueTime').value = ''; renderChips(); $('title').focus();
+  toast((due ? `Added — deadline ${fmtDate(due)}` : 'Added') + (hidden ? ' · hidden by your tag filter' : ''));
+});
+
+/* ───────────────────────── notes form & dialogs ───────────────────────── */
+const noteWhen = bindWhen('n'), nTags = tagInput($('nTags'));
+$('noteForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const title = $('nTitle').value, body = $('nBody').value, w = noteWhen.get();
+  if (!title.trim() && !body.trim()) { $('nBody').focus(); return; }
+  if (!w.ok) { w.el.classList.add('bad'); w.el.focus(); toast(w.msg); return; }
+  const note = addNote(title, body, $('nPin').checked, w.start, w.end, nTags.get());
+  $('nTitle').value = ''; $('nBody').value = ''; $('nPin').checked = false; noteWhen.clear(); nTags.clear(); $('nBody').focus();      // stays in Date/Duration mode for the next note
+  toast(matchesTags(note, filters.notes) ? 'Note added' : 'Note added · hidden by your tag filter');
+});
+$('nBody').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); $('noteForm').requestSubmit(); } });
+$('nSearch').addEventListener('input', renderNotes);
+
+let editingNote = null, neColor = null;
+const neWhen = bindWhen('ne'), neTags = tagInput($('neTags'));
+function drawNoteColors() { const b = $('neColors'); b.textContent = ''; b.append(swatches(neColor, c => { neColor = c; drawNoteColors(); })); }
+function openNoteEdit(id) {
+  const n = findNote(id); if (!n) return; editingNote = id; neColor = n.color;
+  $('neTitle').value = n.title; $('neBody').value = n.body; $('nePin').checked = n.pinned; neWhen.set(n.date, n.endDate); neTags.set(n.tags); drawNoteColors();
+  $('noteDlg').showModal(); $('neBody').focus();
+}
+$('neCancel').addEventListener('click', () => $('noteDlg').close());
+$('noteEditForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const n = findNote(editingNote); if (!n) { $('noteDlg').close(); return; }
+  const w = neWhen.get(); if (!w.ok) { w.el.classList.add('bad'); w.el.focus(); toast(w.msg); return; }
+  const title = $('neTitle').value.trim(), body = $('neBody').value.trim();
+  if (title !== n.title || body !== n.body || w.start !== n.date || w.end !== n.endDate) n.updated = Date.now();
+  n.title = title; n.body = body; n.pinned = $('nePin').checked; n.color = cleanColor(neColor); n.date = w.start; n.endDate = w.end; n.tags = neTags.get();
+  save(); render(); $('noteDlg').close();
+});
+
+let editingId = null, editColor = null;
+const eDue = bindDateField($('eDueDate'), $('eDueCalBtn')), eTags = tagInput($('eTags'));
+function drawTaskColors() { const b = $('eColors'); b.textContent = ''; b.append(swatches(editColor, c => { editColor = c; drawTaskColors(); })); }
+function syncEditDue() { const on = $('eHasDue').checked; ['eDueDate', 'eDueTime', 'eDueCalBtn'].forEach(i => { $(i).disabled = !on; }); }
+function openEdit(id) {
+  const t = find(id); if (!t) return; editingId = id;
+  $('eTitle').value = t.title; $('eNotes').value = t.notes || '';
+  $('eHasDue').checked = !!t.due; eDue.set(toYMD(t.due || dueForChip('7d'))); $('eDueTime').value = t.due ? timeOf(t.due) : ''; syncEditDue();
+  editColor = t.color; drawTaskColors(); eTags.set(t.tags);
+  $('editDlg').showModal(); $('eTitle').focus();
+}
+$('eHasDue').addEventListener('change', syncEditDue);
+$('eCancel').addEventListener('click', () => $('editDlg').close());
+$('editForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const t = find(editingId); if (!t) { $('editDlg').close(); return; }
+  let due = null;
+  if ($('eHasDue').checked) {
+    const r = eDue.get(); if (!r.ok || !r.value) { $('eDueDate').classList.add('bad'); $('eDueDate').focus(); toast('Type a date like 16/12/2026, or pick one from the calendar'); return; }
+    due = combine(r.value, $('eDueTime').value || state.settings.defaultTime);
+  }
+  t.title = $('eTitle').value.trim() || t.title; t.notes = $('eNotes').value.trim();
+  const same = (due === null && t.due === null) || (due !== null && t.due !== null && Math.floor(due / SEC) === Math.floor(t.due / SEC));
+  if (!same) { t.due = due; arm(t); }
+  t.color = cleanColor(editColor); t.tags = eTags.get();
+  save(); render(); $('editDlg').close();
+});
+
+/* ───────────────────────── notifications permission ───────────────────────── */
+async function askNotif() {
+  try { await Notification.requestPermission(); } catch (e) {}
+  renderBanners(); renderSettingsStatus();
+  if (Notification.permission === 'granted') desktopNotify('Notifications are on', 'You will be reminded here about your deadlines.', 'hello');
+}
+
+/* ───────────────────────── backup: file + import/export ───────────────────────── */
+const backup = { handle: null, name: '', status: 'none' };   // status: none | ok | needs-permission | error
+const snapshot = () => JSON.stringify({ app: 'task-reminder', exportedAt: new Date().toISOString(), ...state }, null, 2);
+
+let backupTimer = null;
+function scheduleBackupWrite() { if (backup.handle) { clearTimeout(backupTimer); backupTimer = setTimeout(writeBackup, 400); } }
+async function writeBackup() {
+  if (!backup.handle) return;
+  try {
+    if (backup.handle.queryPermission && (await backup.handle.queryPermission({ mode: 'readwrite' })) !== 'granted') { backup.status = 'needs-permission'; renderFooter(); renderBanners(); renderSettingsStatus(); return; }
+    const w = await backup.handle.createWritable(); await w.write(snapshot()); await w.close();
+    backup.status = 'ok';
+  } catch (e) { backup.status = 'error'; }
+  renderFooter(); renderBanners(); renderSettingsStatus();
+}
+async function linkBackup() {
+  if (!window.showSaveFilePicker) { toast('This browser can’t auto-save to a file. Use “Export now” instead.'); return; }
+  try {
+    const handle = await window.showSaveFilePicker({ suggestedName: 'task-reminder-backup.json', types: [{ description: 'Task Reminder backup', accept: { 'application/json': ['.json'] } }] });
+    backup.handle = handle; backup.name = handle.name;
+    try { await idb.set('backupHandle', handle); } catch (e) {}
+    await syncBackupAfterPermission(); if (backup.status === 'ok') toast('Auto-backup is on');
+  } catch (e) { if (e && e.name !== 'AbortError') toast('Could not set up the backup file'); }
+}
+// If this browser started with nothing, pull in whatever the backup file has (never overwrites existing items).
+async function recoverFromBackup() {
+  const s = parseState(await (await backup.handle.getFile()).text()); if (!s) return 0;
+  const have = new Set(state.tasks.map(t => t.id)), extra = s.tasks.filter(t => !have.has(t.id));
+  const haveN = new Set(state.notes.map(n => n.id)), extraN = s.notes.filter(n => !haveN.has(n.id));
+  if (isFirstRun) state.settings = s.settings;
+  state.tasks.push(...extra); state.notes.push(...extraN);
+  for (const [k, v] of Object.entries(s.dayColors)) if (!state.dayColors[k]) state.dayColors[k] = v;
+  if (isFirstRun) state.holidayEdits = s.holidayEdits;
+  return extra.length + extraN.length;
+}
+async function syncBackupAfterPermission() {
+  if (startedEmpty) {
+    startedEmpty = false;
+    const n = await recoverFromBackup();
+    if (n) { toast(`Restored ${n} item(s) from your backup file`); backup.status = 'ok'; save(); render(); return; }
+  }
+  await writeBackup();
+}
+async function reconnectBackup() {
+  try {
+    if ((await backup.handle.requestPermission({ mode: 'readwrite' })) === 'granted') await syncBackupAfterPermission();
+  } catch (e) { toast('Could not reach the backup file'); }
+  render();
+}
+function exportNow() {
+  const a = h('a', { href: URL.createObjectURL(new Blob([snapshot()], { type: 'application/json' })), download: `task-reminder-backup-${new Date().toISOString().slice(0, 10)}.json` });
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$('importFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const s = parseState(await f.text());
+  if (!s) { toast('That file isn’t a Task Reminder backup'); return; }
+  if (!confirm(tr(`Replace everything with the ${s.tasks.length} task(s) and ${s.notes.length} note(s) in this file?`))) return;
+  state = s; save(); render(); renderChips(); toast('Backup imported');
+});
+
+/* ───────────────────────── settings (saved the moment you change something) ───────────────────────── */
+function onOffsetsChanged(old) {
+  const now = Date.now();                      // newly added reminder types shouldn't retroactively fire
+  for (const t of state.tasks) if (!t.done && t.due) for (const off of state.settings.offsets)
+    if (!old.includes(off) && t.due - off * SEC <= now) { if (!t.ack.includes(off)) t.ack.push(off); t.notified[off] = now; }
+  save(); drawReminderLists(); render();
+}
+function drawReminderLists() {
+  const S = state.settings;
+  const before = [...new Set([...PRESET_BEFORE.map(p => p[0]), ...S.customOffsets.filter(x => x >= 0)])].sort((a, b) => b - a);
+  const after = S.customOffsets.filter(x => x < 0).sort((a, b) => b - a);
+  const fill = (box, list) => {
+    box.textContent = '';
+    list.forEach(sec => {
+      const isPreset = PRESET_BEFORE.some(p => p[0] === sec), custom = S.customOffsets.includes(sec);
+      box.append(h('label', { 'data-sec': String(sec) },
+        h('input', { type: 'checkbox', value: String(sec), checked: S.offsets.includes(sec), onchange: e => {
+          const old = [...S.offsets]; S.offsets = cleanOffsets(e.target.checked ? [...S.offsets, sec] : S.offsets.filter(x => x !== sec)); onOffsetsChanged(old); } }),
+        h('span', {}, offsetLabel(sec)), sec !== 0 && !isPreset ? h('span', { class: 'muted' }, `(${human(sec)})`) : null,
+        custom ? h('button', { type: 'button', class: 'x', title: 'Remove this reminder time', 'aria-label': 'Remove ' + offsetLabel(sec), onclick: ev => {
+          ev.preventDefault(); const old = [...S.offsets];
+          S.customOffsets = S.customOffsets.filter(x => x !== sec); S.offsets = S.offsets.filter(x => x !== sec); onOffsetsChanged(old); } }, '✕') : null));
+    });
+  };
+  fill($('remBefore'), before); fill($('remAfter'), after);
+  $('remAfterEmpty').hidden = after.length > 0;
+}
+$('remAdd').addEventListener('click', () => {
+  const secs = parseHMS($('remTime').value);
+  if (secs == null || secs > 8760 * 3600) { $('remTime').classList.add('bad'); toast('Use the format HH:MM:SS — for example 02:30:00'); return; }
+  $('remTime').classList.remove('bad');
+  const sec = $('remDir').value === 'before' ? secs : -secs;
+  if (sec === 0) { toast('“At the deadline” is already in the list above'); return; }
+  const S = state.settings, old = [...S.offsets];
+  if (!PRESET_BEFORE.some(p => p[0] === sec) && !S.customOffsets.includes(sec)) S.customOffsets = cleanOffsets([...S.customOffsets, sec]);
+  S.offsets = cleanOffsets([...S.offsets, sec]); $('remTime').value = '';
+  onOffsetsChanged(old); toast(`Added: ${offsetLabel(sec)}`);
+});
+$('remTime').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('remAdd').click(); } });
+$('sDefTime').addEventListener('change', () => {
+  const v = normTime($('sDefTime').value); if (!v) { $('sDefTime').value = state.settings.defaultTime; return; }
+  state.settings.defaultTime = v; save(); renderChips(); toast(`Default deadline time: ${v}`);
+});
+function applyRepeat() {
+  const on = $('sRepeatOn').checked, secs = parseHMS($('sRepeatTime').value);
+  if (on && (secs == null || secs < 1)) { $('sRepeatTime').classList.add('bad'); return; }
+  $('sRepeatTime').classList.remove('bad'); $('sRepeatTime').disabled = !on;
+  state.settings.repeatSec = on ? secs : 0; save();
+}
+$('sRepeatOn').addEventListener('change', applyRepeat);
+$('sRepeatTime').addEventListener('change', applyRepeat);
+
+function renderSoundStatus() {
+  const S = state.settings, has = !!customSound;
+  $('soundName').textContent = has ? `File: ${customSound.name}` : 'No file chosen yet';
+  $('btnRemoveSound').hidden = !has; $('btnPickSound').textContent = has ? 'Change MP3…' : 'Choose MP3…';
+  $('sVolume').value = String(Math.round(S.soundVolume * 100)); $('volVal').textContent = Math.round(S.soundVolume * 100) + '%';
+}
+$('sSoundMode').addEventListener('change', () => {
+  state.settings.soundMode = $('sSoundMode').value; save();
+  if ($('sSoundMode').value === 'custom' && !customSound) $('soundFile').click();
+});
+$('sVolume').addEventListener('input', () => { state.settings.soundVolume = +$('sVolume').value / 100; $('volVal').textContent = $('sVolume').value + '%'; });
+$('sVolume').addEventListener('change', save);
+$('btnTestSound').addEventListener('click', playReminderSound);
+$('btnPickSound').addEventListener('click', () => $('soundFile').click());
+$('btnRemoveSound').addEventListener('click', async () => {
+  try { await idb.del('customSound'); } catch (e) {}
+  stopCustom(); await loadCustomSound();
+  if (state.settings.soundMode === 'custom') { state.settings.soundMode = 'chime'; $('sSoundMode').value = 'chime'; }
+  state.settings.soundName = ''; save(); toast('Audio file removed — using the chime');
+});
+$('soundFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (f.size > 3 * 1024 * 1024) { toast('That file is too big (max 3 MB). Pick a short MP3.'); return; }
+  const url = URL.createObjectURL(f);
+  const check = await new Promise(res => {
+    const a = new Audio(); let done = false; const end = v => { if (!done) { done = true; res(v); } };
+    a.addEventListener('loadedmetadata', () => end({ ok: true, dur: a.duration })); a.addEventListener('error', () => end({ ok: false }));
+    setTimeout(() => end({ ok: true, dur: NaN }), 2500); a.src = url;
+  });
+  URL.revokeObjectURL(url);
+  if (!check.ok) { toast('That file can’t be played. Try a different MP3.'); return; }
+  try { await idb.set('customSound', { name: f.name, type: f.type, blob: f }); } catch (err) { toast('Could not save the audio file in this browser'); return; }
+  await loadCustomSound();
+  state.settings.soundMode = 'custom'; state.settings.soundName = f.name; $('sSoundMode').value = 'custom'; save();
+  toast(check.dur > 30 ? 'Saved — only the first 30 seconds will play' : 'Audio saved');
+  playReminderSound();
+});
+
+function renderSettingsStatus() {
+  const n = $('notifStatus');
+  if (desktop) {
+    n.textContent = 'Handled by the app — reminders appear as normal Windows notifications, even while the window is hidden in the tray.';
+    $('btnNotif').hidden = true; $('btnTestNotif').hidden = false;
+    $('backupIntro').textContent = 'Your tasks, notes and settings are saved in the file shown below, with a copy of the previous version and one copy per day for 3 weeks (the Task-Reminder-backups folder beside it). No internet needed. Moving over from the browser version? Use Export there, then Import here.';
+    $('backupStatus').textContent = `Data file: ${dataPath}`;
+    $('btnLink').hidden = true; return;
+  }
+  if (!('Notification' in window)) { n.textContent = 'Not supported by this browser. In-app alerts and the sound still work.'; $('btnNotif').hidden = true; }
+  else {
+    const p = Notification.permission;
+    n.textContent = p === 'granted' ? 'On.' : p === 'denied' ? 'Blocked. Click the lock icon in the address bar and allow notifications for this page.' : 'Off.';
+    $('btnNotif').hidden = p !== 'default';
+  }
+  $('backupStatus').textContent = backup.handle
+    ? `Auto-backup file: ${backup.name} — ${backup.status === 'ok' ? 'up to date ✓' : backup.status === 'needs-permission' ? 'needs permission (use “Reconnect” at the bottom of the page)' : 'problem writing the file'}`
+    : (window.showSaveFilePicker ? 'No auto-backup file set up yet.' : 'Auto-backup to a file needs Chrome or Edge. You can still use Export.');
+  $('btnLink').hidden = !window.showSaveFilePicker;
+}
+async function openSettings() {
+  if (desktop) {
+    try { dataPath = desktop.dataPath(); const p = await desktop.getPrefs(); $('sLogin').checked = !!p.openAtLogin; $('sTray').checked = !!p.closeToTray; $('desktopSec').hidden = false; } catch (e) {}
+  }
+  const S = state.settings;
+  $('sLang').value = S.lang;
+  $('sDefTime').value = S.defaultTime; drawReminderLists();
+  $('sRepeatOn').checked = S.repeatSec > 0; $('sRepeatTime').value = fmtHMS(S.repeatSec || 14400); $('sRepeatTime').disabled = !(S.repeatSec > 0);
+  $('sSoundMode').value = S.soundMode; renderSoundStatus();
+  renderSettingsStatus(); $('settingsDlg').showModal();
+}
+function applyDesktopPrefs() { if (desktop) { try { desktop.setPrefs({ openAtLogin: $('sLogin').checked, closeToTray: $('sTray').checked }); } catch (e) {} } }
+$('sLogin').addEventListener('change', applyDesktopPrefs); $('sTray').addEventListener('change', applyDesktopPrefs);
+$('btnSettings').addEventListener('click', openSettings);
+$('sLang').addEventListener('change', () => {                 // saved straight away, in the same file as the tasks and notes
+  state.settings.lang = $('sLang').value === 'ar' ? 'ar' : 'en'; save();
+  applyLang(); drawReminderLists(); renderSoundStatus(); renderSettingsStatus(); renderChips(); render();
+});
+$('settingsDlg').addEventListener('close', () => { stopCustom(); closePop(); });
+$('btnNotif').addEventListener('click', askNotif);
+$('btnTestNotif').addEventListener('click', () => {                // desktop app: check that Windows really shows a pop-up
+  desktopNotify('Task Reminder', 'This is a test. If you can read this pop-up, reminders will appear the same way.', 'test');
+  toast('Test notification sent — look near the clock (bottom right of the screen)');
+});
+$('btnLink').addEventListener('click', linkBackup);
+$('btnExport').addEventListener('click', exportNow);
+$('btnImport').addEventListener('click', () => $('importFile').click());
+
+/* ───────────────────────── start-up ───────────────────────── */
+async function initBackup() {
+  if (desktop) return;                        // the desktop app already keeps a real file + daily copies
+  try {
+    const handle = await idb.get('backupHandle'); if (!handle) return;
+    backup.handle = handle; backup.name = handle.name;
+    const p = handle.queryPermission ? await handle.queryPermission({ mode: 'readwrite' }) : 'denied';
+    if (p === 'granted') await syncBackupAfterPermission(); else backup.status = 'needs-permission';
+  } catch (e) {}
+  render();
+}
+
+applyLang();
+renderChips(); render();
+if (recovered) save();                        // heal the main copy right away
+tick();                                       // catch up on anything that came due while the app was closed
+initBackup();
+loadCustomSound();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
+window.addEventListener('focus', tick);
+$('title').focus();
+})();
+</script>
+</body>
+</html>
