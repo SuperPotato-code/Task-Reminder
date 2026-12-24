@@ -34,7 +34,8 @@ If the folder cannot be written to, the two files go to `%APPDATA%\Task Reminder
 2. Start 2.0 and open **Settings → Import a file…**
 3. Pick `Task-Reminder-data.json` from the folder where you kept 1.0.
 
-If you had chosen your own MP3 as the reminder sound, choose it again. Keep the 1.0 folder until you are happy.
+Two things don't carry over: tick **Start automatically** again in Settings if you used it, and if you had chosen
+your own MP3 as the reminder sound, choose it again. Keep the 1.0 folder until you are happy.
 
 ## Updates
 
