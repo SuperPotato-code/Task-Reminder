@@ -1,6 +1,18 @@
 // What changed in each version: shown in Settings → Updates, and used as the text of the release on GitHub
 // (scripts/release-notes.mjs). Add an entry here before releasing a new version. Keep it short and plain.
 window.WHATS_NEW = {
+  '3.0.0': {
+    en: [
+      'New: an Android app. The same tasks, notes, calendar, profiles and themes on your phone, with reminders that arrive even when the app is closed',
+      'To bring your tasks to the phone: on the PC choose Export everything, then import that file on the phone. The two do not sync',
+      'New deadline choices: “In 2 days” and “In 4 days”, and “+2 days” and “+4 days” in Update task',
+    ],
+    ar: [
+      'جديد: تطبيق أندرويد. المهام والملاحظات والتقويم والملفات الشخصية والمظاهر نفسها على هاتفك، مع تذكيرات تصل حتى والتطبيق مغلق',
+      'لنقل مهامك إلى الهاتف: اختر «تصدير كل شيء» على الكمبيوتر، ثم استورد الملف على الهاتف. لا توجد مزامنة بينهما',
+      'خيارا موعد جديدان: «بعد يومين» و«بعد 4 أيام»، وزرّا «+ يومين» و«+ 4 أيام» في «تحديث المهمة»',
+    ],
+  },
   '2.2.0': {
     en: [
       'Two new themes: Sky blue and Dark blue',

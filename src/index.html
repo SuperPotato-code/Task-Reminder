@@ -425,6 +425,23 @@ body.locked .wrap{display:none}
 html[dir=rtl] #lockOthers button{padding:3px 4px 3px 12px}
 #lockOthers .ava{width:24px;height:24px}
 
+/* narrow screens (phones): tighter edges, and nothing wider than the screen */
+html.phone body{-webkit-tap-highlight-color:transparent}
+html.phone .wrap{padding-inline:12px}
+html.phone #toast{width:max-content;max-width:calc(100% - 24px)}
+html.phone .num{width:62px!important}
+@media (max-width:520px){
+  html.phone .dlg-foot{flex-wrap:wrap}
+  html.phone .yr-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  html.phone .yr-month{padding:4px}
+  html.phone .yr-days{gap:0}
+  html.phone .yr-day{font-size:11px;height:28px}
+}
+
+/* what only one of the two shows */
+html.phone .pc-only{display:none!important}
+html:not(.phone) .phone-only{display:none!important}
+
 /* do not disturb */
 .head-btns{display:flex;gap:8px;align-items:center}
 .dnd-chip{background:var(--warn-bg);color:var(--warn);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700}
@@ -617,7 +634,9 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
     <div class="field"><span>Deadline</span>
       <div class="btn-row">
         <button type="button" class="chip" data-add="1">+1 day</button>
+        <button type="button" class="chip" data-add="2">+2 days</button>
         <button type="button" class="chip" data-add="3">+3 days</button>
+        <button type="button" class="chip" data-add="4">+4 days</button>
         <button type="button" class="chip" data-add="7">+1 week</button>
         <button type="button" class="chip" id="uKeep">Keep as it was</button>
       </div>
@@ -687,6 +706,7 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
         <p class="hint">When this is off, their reminders wait until you switch to them.</p></div>
     </div>
 
+    <div class="pc-only">
     <h3>Window</h3>
     <div class="checks">
       <label><input type="checkbox" id="sLogin"> Start with Windows</label>
@@ -694,6 +714,16 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
         <p class="hint">Minimizing the window sends it there too.</p></div>
       <label><input type="checkbox" id="sMin"> Start minimized</label>
       <label><input type="checkbox" id="sFit"> Scale to fit the window (uses the whole of a wide screen)</label>
+    </div>
+    </div>
+
+    <div class="phone-only">
+    <h3>This phone</h3>
+    <p class="hint dnd-status" id="phoneNotif" role="status"></p>
+    <div class="btn-row"><button type="button" class="ghost" id="btnNotifSettings">Notification settings</button>
+      <button type="button" class="ghost" id="btnAlarmSettings" hidden>Allow exact alarms</button></div>
+    <p class="hint">If reminders arrive late, let the app run in the background in your phone’s battery settings.</p>
+    <div class="btn-row"><button type="button" class="ghost" id="btnAppSettings">Open the app’s phone settings</button></div>
     </div>
 
     <h3 class="big">Do not disturb</h3>
@@ -766,17 +796,22 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
       <span class="hint" id="soundName"></span>
       <input type="file" id="soundFile" accept="audio/mpeg,audio/*,.mp3" hidden>
     </div>
-    <label class="vol">Volume <input type="range" id="sVolume" min="5" max="100" step="5" aria-label="Volume"><span id="volVal"></span></label>
+    <label class="vol pc-only">Volume <input type="range" id="sVolume" min="5" max="100" step="5" aria-label="Volume"><span id="volVal"></span></label>
+    <p class="hint phone-only">The volume is your phone’s notification volume.</p>
 
-    <h3>Desktop notifications</h3>
-    <p class="hint">Reminders appear as normal Windows notifications, even while the window is hidden in the tray.</p>
+    <h3 class="pc-only">Desktop notifications</h3>
+    <p class="hint pc-only">Reminders appear as normal Windows notifications, even while the window is hidden in the tray.</p>
+    <h3 class="phone-only">Notifications</h3>
+    <p class="hint phone-only">Reminders appear as normal phone notifications, also while the app is closed.</p>
     <div class="btn-row"><button type="button" class="ghost" id="btnTestNotif">Send a test notification</button></div>
 
     <h3>Import and export</h3>
-    <p class="hint">Your two files sit next to the program. Copy them with the .exe to carry on somewhere else.</p>
-    <p class="hint">Export and import work on the profile you are in. To move every profile at once, copy the two files.</p>
-    <p class="hint" id="dataFileLine"></p>
-    <p class="hint" id="settingsFileLine"></p>
+    <p class="hint pc-only">Your two files sit next to the program. Copy them with the .exe to carry on somewhere else.</p>
+    <p class="hint pc-only">Export and import work on the profile you are in. To move every profile at once, copy the two files.</p>
+    <p class="hint phone-only">To move from your PC: on the PC choose Export everything, send that file to your phone, then import it here.</p>
+    <p class="hint phone-only">Export and import work on the profile you are in.</p>
+    <p class="hint pc-only" id="dataFileLine"></p>
+    <p class="hint pc-only" id="settingsFileLine"></p>
     <div class="btn-row">
       <button type="button" class="ghost" id="btnExportAll">Export everything</button>
       <button type="button" class="ghost" id="btnExportData">Export data only</button>
@@ -909,6 +944,8 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const cleanColor = c => (typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c)) ? c.toLowerCase() : null;
 const desktop = await window.boot();          // the shell: files, tray, notifications, updates (see bridge.js)
+const PHONE = desktop.platform === 'android';  // the same screens on Windows and on a phone; a few things differ
+if (PHONE) document.documentElement.classList.add('phone');
 
 /* ───────────────────────── language: English / العربية ─────────────────────────
    The choice is saved in state.settings.lang, so it lives in the same file as your tasks and notes.
@@ -925,7 +962,7 @@ const DOW_AR = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأرب�
 const DOW_AR_SHORT = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 const monthName = i => isAR() ? MONTHS_AR[i] : MONTHS[i];
 const dowNames = () => isAR() ? DOW_AR : DOW;
-const dowShort = () => isAR() ? DOW_AR_SHORT : DOW.map(n => n.slice(0, 2));
+const dowShort = () => isAR() ? (PHONE ? ['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'] : DOW_AR_SHORT) : DOW.map(n => n.slice(0, 2));   // one letter where there is little room
 const appName = () => isAR() ? 'مذكّر المهام' : APP_NAME;
 // Arabic counted nouns: 1 → the bare word, 2 → dual, 3–10 → plural, 11+ → singular form
 const arN = (n, f) => n === 1 ? f[0] : n === 2 ? f[1] : (n >= 3 && n <= 10) ? `${n} ${f[2]}` : `${n} ${f[3]}`;
@@ -977,7 +1014,9 @@ const AR = {
   'Note — what happened?': 'ملاحظة — ماذا حدث؟',
   'e.g. Postpone to a later date.': 'مثال: التأجيل إلى موعد لاحق.',
   '+1 day': '+ يوم',
+  '+2 days': '+ يومين',
   '+3 days': '+ 3 أيام',
+  '+4 days': '+ 4 أيام',
   '+1 week': '+ أسبوع',
   'Keep as it was': 'كما كان',
   'Save update': 'حفظ التحديث',
@@ -1028,6 +1067,18 @@ const AR = {
   'Tasks are saved on this PC automatically and don’t need internet. A backup file adds a second safety net in case the browser’s data is ever cleared.': 'تُحفظ المهام على هذا الجهاز تلقائيًا ولا تحتاج إلى إنترنت. يضيف ملف النسخ الاحتياطي شبكة أمان ثانية في حال مُسحت بيانات المتصفح.',
   'Auto-save to a file…': 'حفظ تلقائي في ملف…', 'Export now': 'تصدير الآن', 'Import…': 'استيراد…', 'Done': 'تم', 'Undo': 'تراجع',
   'Language · اللغة': 'اللغة · Language',
+  // phone
+  'Match phone': 'حسب الهاتف', 'Write a note…': 'اكتب ملاحظة…', 'What needs to be done?': 'ما المطلوب؟',
+  'This phone': 'هذا الهاتف', 'Notification settings': 'إعدادات الإشعارات', 'Allow exact alarms': 'السماح بالمنبّهات الدقيقة',
+  'Notifications are allowed ✓': 'الإشعارات مسموح بها ✓', 'Notifications are turned off, so reminders can’t reach you.': 'الإشعارات متوقفة، لذلك لن تصلك التذكيرات.',
+  'If reminders arrive late, let the app run in the background in your phone’s battery settings.': 'إذا تأخرت التذكيرات، فاسمح للتطبيق بالعمل في الخلفية من إعدادات البطارية في هاتفك.',
+  'Open the app’s phone settings': 'فتح إعدادات التطبيق في الهاتف', 'The volume is your phone’s notification volume.': 'مستوى الصوت هو مستوى صوت الإشعارات في هاتفك.',
+  'Notifications': 'الإشعارات', 'Reminders appear as normal phone notifications, also while the app is closed.': 'تظهر التذكيرات كإشعارات الهاتف العادية، حتى أثناء إغلاق التطبيق.',
+  'To move from your PC: on the PC choose Export everything, send that file to your phone, then import it here.': 'للنقل من الكمبيوتر: اختر «تصدير كل شيء» على الكمبيوتر، وأرسل الملف إلى هاتفك، ثم استورده هنا.',
+  'Export and import work on the profile you are in.': 'يعمل التصدير والاستيراد على الملف الشخصي الحالي.',
+  'Test notification sent — pull down from the top of the screen': 'تم إرسال إشعار تجريبي — اسحب من أعلى الشاشة',
+  'Download and install': 'تنزيل وتثبيت', 'Allow this app to install updates on the screen that opened, then come back and press the button again.': 'اسمح لهذا التطبيق بتثبيت التحديثات من الشاشة التي ظهرت، ثم ارجع واضغط الزر مرة أخرى.',
+  'Reminders': 'التذكيرات', 'Open the app to keep getting reminders.': 'افتح التطبيق حتى تستمر التذكيرات بالوصول.',
   // placeholders & labels
   'What needs to be done? e.g. Send the weekly report': 'ما المطلوب؟ مثال: إرسال التقرير الأسبوعي',
   'Details (optional)': 'التفاصيل (اختياري)', 'Date (DD/MM/YYYY)': 'التاريخ (يوم/شهر/سنة)', 'Deadline date': 'تاريخ الموعد النهائي', 'Pick a date': 'اختيار تاريخ',
@@ -1087,7 +1138,7 @@ const AR = {
   'No tasks yet. Type one above, pick a deadline (for example “In 1 week”) and press Add task.': 'لا توجد مهام بعد. اكتب مهمة في الأعلى، واختر موعدًا نهائيًا (مثلًا «بعد أسبوع») ثم اضغط «إضافة مهمة».',
   'No tasks have the selected tags.': 'لا توجد مهام بالوسوم المحددة.', 'Needs attention': 'تحتاج إلى انتباه', 'Coming up': 'القادمة', 'Completed': 'المنجزة', 'Clear completed': 'مسح المنجزة',
   'Nothing pending': 'لا شيء معلّق', 'Kuwait calendar': 'التقويم الكويتي',
-  'In 3 days': 'بعد 3 أيام', 'In 1 week': 'بعد أسبوع', 'In 2 weeks': 'بعد أسبوعين', 'Pick date…': 'اختيار تاريخ…', 'weekend': 'عطلة نهاية الأسبوع',
+  'In 2 days': 'بعد يومين', 'In 3 days': 'بعد 3 أيام', 'In 4 days': 'بعد 4 أيام', 'In 1 week': 'بعد أسبوع', 'In 2 weeks': 'بعد أسبوعين', 'Pick date…': 'اختيار تاريخ…', 'weekend': 'عطلة نهاية الأسبوع',
   'Added': 'تمت الإضافة',
   // footer & banners
   '⚠ NOT saved — the data file cannot be written': '⚠ لم يتم الحفظ — تعذّرت الكتابة في ملف البيانات',
@@ -1171,6 +1222,7 @@ const AR_PAT = [
   [/^(\d+) pinned$/, n => `${n} مثبّتة`],
   [/^Saved in (.+?)(?: · (\d\d:\d\d))? · works offline$/, (f, t) => `تم الحفظ في ${f}${t ? ' · ' + t : ''} · يعمل بدون إنترنت`],
   [/^Saved on this PC(?: · (\d\d:\d\d))? · works offline$/, t => `تم الحفظ على هذا الجهاز${t ? ' · ' + t : ''} · يعمل بدون إنترنت`],
+  [/^Saved on this phone(?: · (\d\d:\d\d))? · works offline$/, t => `تم الحفظ على هذا الهاتف${t ? ' · ' + t : ''} · يعمل بدون إنترنت`],
   [/^Backup file: (.+) ✓$/, f => `ملف النسخ الاحتياطي: ${f} ✓`],
   [/^Reconnect backup file \((.+)\)$/, f => `إعادة ربط ملف النسخ الاحتياطي (${f})`],
   [/^Your changes are NOT being saved: the data file(?: \((.+)\))? cannot be written\. Check that its folder is not read-only, full or locked by another program\. Use Settings → Export to keep a copy meanwhile\.$/,
@@ -1649,10 +1701,10 @@ function addHours(key) {
 
 // Marks and collects every reminder that has come due by `at`. A profile that may not ring now is left
 // completely alone: its reminders arrive together when you switch to it.
-function collect(at, now, hits) {
+function collect(at, now, hits, people = audible()) {
   let changed = false;
   const rep = state.settings.repeatSec;
-  for (const p of audible()) for (const t of p.tasks) {
+  for (const p of people) for (const t of p.tasks) {
     if (t.done || !t.due) continue;
     const hit = () => { hits.set(p.id + ':' + t.id, { p, t }); changed = true; };
     if (t.snoozeUntil) {
@@ -1701,6 +1753,58 @@ function schedule() {
   }
   const change = nextChange(now, x => dndAt(x).on); if (change) next = Math.min(next, change);
   timer = setTimeout(tick, Math.max(250, next - now + 20));
+  if (PHONE) sendPlan();
+}
+
+/* ── phone: the reminders still to come, handed to the phone's alarms ──
+   Android stops an app's timers when you leave it, so the phone is told in advance what to say and when. This walks
+   forward through time on a copy of the tasks, by the same rules as above. It is redone after every change. */
+const PLAN_MAX = 400, PLAN_DAYS = 90;
+function forecast(from) {
+  const people = audible().map(p => ({ id: p.id, name: p.name, pin: p.pin, held: [...p.held],
+    tasks: p.tasks.filter(t => !t.done && t.due).map(t => ({ id: t.id, title: t.title, due: t.due, done: false,
+      snoozeUntil: t.snoozeUntil, lastNag: t.lastNag, notified: { ...t.notified } })) }));
+  const events = [], rep = state.settings.repeatSec * SEC, end = from + PLAN_DAYS * DAY;
+  collect(from, from, new Map(), people);                    // what is due already is on the screen, not for an alarm
+  let now = from, truncated = false;
+  for (let step = 0; ; step++) {
+    let at = Infinity;
+    const soonest = x => { at = Math.min(at, Math.max(x, now + 1)); };
+    for (const p of people) for (const t of p.tasks) {
+      if (t.snoozeUntil > now) { soonest(t.snoozeUntil); continue; }
+      for (const off of state.settings.offsets) if (t.due - off * SEC > now && !t.notified[off]) soonest(t.due - off * SEC);
+      if (rep > 0) soonest(Math.max((t.lastNag || t.due) + rep, t.due + 1));
+    }
+    if (people.some(p => p.held.length)) { const change = nextChange(now, x => dndAt(x).on); if (change) soonest(change); }
+    if (at === Infinity || at > end) break;
+    if (events.length >= PLAN_MAX || step >= 4000) { truncated = true; break; }
+    now = at;
+    const hits = new Map();
+    collect(at, at, hits, people);
+    if (hits.size) collect(at + MIN, at, hits, people);
+    if (dndAt(at).on) { for (const { p, t } of hits.values()) if (!p.held.includes(t.id)) p.held.push(t.id); continue; }
+    for (const p of people) {
+      for (const id of p.held) { const t = p.tasks.find(x => x.id === id); if (t && !(t.snoozeUntil > at)) hits.set(p.id + ':' + id, { p, t }); }
+      p.held = [];
+    }
+    if (!hits.size) continue;
+    const due = [...hits.values()], note = noticeOf(due, at);
+    events.push({ at, title: tr(note.title), body: tr(note.body),
+      tasks: due.map(x => ({ k: x.p.id + ':' + x.t.id, t: '• ' + (x.p.id === state.active ? x.t.title
+        : profileName(x.p) + ': ' + (x.p.pin ? tr('A task needs attention') : x.t.title)) })) });
+  }
+  return { events, truncated };
+}
+let planSent = '', soundSent = null;
+function sendPlan() {
+  const S = state.settings, own = S.customSound;
+  const soundKey = own ? `${own.name}|${own.data.length}` : '';
+  if (soundKey !== soundSent) { soundSent = soundKey; desktop.customSound(soundKey, own ? own.data : ''); }
+  const plan = JSON.stringify({ ...forecast(Date.now()),
+    sound: S.soundMode === 'custom' && !own ? 'chime' : S.soundMode, soundKey,
+    many: isAR() ? '⏰ المهام التي تحتاج انتباهك: %d' : '⏰ %d tasks need attention',
+    channel: tr('Reminders'), later: tr('Open the app to keep getting reminders.') });
+  if (plan !== planSent) { planSent = plan; desktop.plan(plan); }
 }
 const typingInCalendar = () => tab === 'calendar' && $('calRoot').contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName);
 
@@ -1741,25 +1845,28 @@ function desktopNotify(title, body) {
   desktop.notify(tr(title), tr(body));                                          // reminders follow the chosen language too
 }
 // One notification for everything. Another profile is named; one with a PIN does not show what the task is.
-function announce(due, now) {
-  playReminderSound();
+function noticeOf(due, now) {
   const mine = x => x.p.id === state.active, secret = x => !mine(x) && x.p.pin;
   const who = x => mine(x) ? '' : profileName(x.p) + ': ';
   due.sort((a, b) => mine(b) - mine(a));
   if (due.length === 1) {
     const x = due[0];
-    if (secret(x)) desktopNotify(`⏰ Reminder from ${profileName(x.p)}`, 'A task needs attention');
-    else desktopNotify('⏰ ' + who(x) + x.t.title, relText(x.t, now));
-  } else {
-    const lines = due.filter(x => !secret(x)).map(x => ({ n: 1, text: '• ' + who(x) + x.t.title }));
-    for (const p of new Set(due.filter(secret).map(x => x.p))) {
-      const n = due.filter(x => x.p === p).length;
-      lines.push({ n, text: `• ${profileName(p)}: ` + tr(n === 1 ? 'A task needs attention' : `${n} tasks need attention`) });
-    }
-    const shown = lines.length > 3 ? lines.slice(0, 2) : lines, text = shown.map(l => l.text);
-    if (shown.length < lines.length) text.push(tr(`+${due.length - shown.reduce((a, l) => a + l.n, 0)} more`));
-    desktopNotify(`⏰ ${due.length} tasks need attention`, text.join('\n'));
+    if (secret(x)) return { title: `⏰ Reminder from ${profileName(x.p)}`, body: 'A task needs attention' };
+    return { title: '⏰ ' + who(x) + x.t.title, body: relText(x.t, now) };
   }
+  const lines = due.filter(x => !secret(x)).map(x => ({ n: 1, text: '• ' + who(x) + x.t.title }));
+  for (const p of new Set(due.filter(secret).map(x => x.p))) {
+    const n = due.filter(x => x.p === p).length;
+    lines.push({ n, text: `• ${profileName(p)}: ` + tr(n === 1 ? 'A task needs attention' : `${n} tasks need attention`) });
+  }
+  const shown = lines.length > 3 ? lines.slice(0, 2) : lines, text = shown.map(l => l.text);
+  if (shown.length < lines.length) text.push(tr(`+${due.length - shown.reduce((a, l) => a + l.n, 0)} more`));
+  return { title: `⏰ ${due.length} tasks need attention`, body: text.join('\n') };
+}
+function announce(due, now) {
+  const { title, body } = noticeOf(due, now);
+  if (PHONE) toast(tr(title));                  // the phone's alarm does the ringing (see sendPlan); this is for when you're looking
+  else { playReminderSound(); desktopNotify(title, body); }
   const el = document.querySelector('.sec-attn'); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 }
 
@@ -2438,7 +2545,7 @@ let lastAttn = -1;
 
 function renderFooter() {
   $('saveInfo').textContent = !diskOk ? '⚠ NOT saved — the data file cannot be written'
-    : `Saved in ${String(desktop.dataPath).split(/[\\/]/).pop()}${lastSaved ? ' · ' + clockText(lastSaved) : ''} · works offline`;
+    : `Saved ${PHONE ? 'on this phone' : 'in ' + String(desktop.dataPath).split(/[\\/]/).pop()}${lastSaved ? ' · ' + clockText(lastSaved) : ''} · works offline`;
 }
 function renderBanners() {
   const box = $('banners'); box.textContent = '';
@@ -2454,7 +2561,9 @@ const CHIPS = [
   { id: 'none', label: 'No deadline' },
   { id: 'today', label: 'Today' },
   { id: 'tomorrow', label: 'Tomorrow' },
+  { id: '2d', label: 'In 2 days' },
   { id: '3d', label: 'In 3 days' },
+  { id: '4d', label: 'In 4 days' },
   { id: '7d', label: 'In 1 week' },
   { id: '14d', label: 'In 2 weeks' },
   { id: 'custom', label: 'Pick date…' },
@@ -2468,7 +2577,9 @@ function dueForChip(id) {
     case 'none': return null;
     case 'today': { const d = atTime(now, T); return d > now + 5 * MIN ? d : atTime(now, '23:59:59'); }
     case 'tomorrow': return atTime(addDays(now, 1), T);
+    case '2d': return atTime(addDays(now, 2), T);
     case '3d': return atTime(addDays(now, 3), T);
+    case '4d': return atTime(addDays(now, 4), T);
     case '7d': return atTime(addDays(now, 7), T);
     case '14d': return atTime(addDays(now, 14), T);
     case 'custom': { const r = dueField.get(); return r.ok && r.value ? combine(r.value, $('dueTime').value || T) : null; }
@@ -2760,7 +2871,7 @@ function fillSettings() {
   $('sSoundMode').value = S.soundMode; renderSoundStatus();
   renderSettingsStatus(); renderUpdate(); renderDnd();
 }
-function openSettings() { $('settingsDlg').showModal(); fillSettings(); }
+function openSettings() { $('settingsDlg').showModal(); fillSettings(); renderPhone(); }
 $('sLogin').addEventListener('change', () => { state.settings.openAtLogin = $('sLogin').checked; save(); });
 $('sTray').addEventListener('change', () => { state.settings.closeToTray = $('sTray').checked; save(); });
 $('sMin').addEventListener('change', () => { state.settings.startMinimized = $('sMin').checked; save(); });
@@ -2782,10 +2893,21 @@ $('sLang').addEventListener('change', () => {                 // saved straight 
 });
 $('settingsDlg').addEventListener('close', () => { stopCustom(); closePop(); });
 $('btnTestNotif').addEventListener('click', () => {                // check that Windows really shows a pop-up
-  playReminderSound();                                         // the pop-up itself is silent: the sound is the app's
+  if (!PHONE) playReminderSound();                             // the pop-up itself is silent: the sound is the app's
   desktopNotify('Task Reminder', 'This is a test. If you can read this pop-up, reminders will appear the same way.');
-  toast('Test notification sent — look near the clock (bottom right of the screen)');
+  toast(PHONE ? 'Test notification sent — pull down from the top of the screen' : 'Test notification sent — look near the clock (bottom right of the screen)');
 });
+
+/* ── phone only ── */
+function renderPhone() {
+  if (!PHONE || !$('settingsDlg').open) return;
+  const s = desktop.status();
+  $('phoneNotif').textContent = s.notifications ? 'Notifications are allowed ✓' : 'Notifications are turned off, so reminders can’t reach you.';
+  $('btnAlarmSettings').hidden = s.exact;
+}
+$('btnNotifSettings').addEventListener('click', () => desktop.openSettings('notifications'));
+$('btnAlarmSettings').addEventListener('click', () => desktop.openSettings('alarms'));
+$('btnAppSettings').addEventListener('click', () => desktop.openSettings('app'));
 
 /* ───────────────────────── updates: only when a button is pressed, never a prompt ───────────────────────── */
 let update = { state: 'idle' };
@@ -2795,13 +2917,14 @@ function renderUpdate() {
     idle: [`Version ${now}`, 'Check for updates'],
     checking: [`Version ${now}`, 'Checking…', true],
     latest: [`You have the latest version (${now}).`, 'Check for updates'],
-    available: [`Version ${v} is available. Updating is optional.`, 'Download and restart'],
+    available: [`Version ${v} is available. Updating is optional.`, PHONE ? 'Download and install' : 'Download and restart'],
+    allow: ['Allow this app to install updates on the screen that opened, then come back and press the button again.', 'Download and install'],
     installing: [`Downloading version ${v}…`, 'Please wait…', true],
     'check-failed': ['Couldn’t check for updates. Check your internet connection and try again.', 'Check for updates'],
     'install-failed': ['The update didn’t finish. Your current version and files are unchanged.', 'Try again'],
   }[update.state];
   $('updateStatus').textContent = text; $('btnUpdate').textContent = label; $('btnUpdate').disabled = !!busy;
-  const next = update.state === 'available' || update.state === 'install-failed' ? notesFrom(update.notes) : [];
+  const next = ['available', 'install-failed', 'allow'].includes(update.state) ? notesFrom(update.notes) : [];
   showNotes($('nextNotes'), next);
   if (next.length) $('nextNotes').firstElementChild.textContent = tr(`What’s new in ${v}`);
 }
@@ -2820,11 +2943,11 @@ function notesFrom(body) {
 }
 function renderWhatsNew() { showNotes($('ownNotes'), (window.WHATS_NEW || {})[desktop.version]?.[LANG] || []); }
 $('btnUpdate').addEventListener('click', async () => {
-  if (update.state === 'available' || update.state === 'install-failed') {
+  if (['available', 'install-failed', 'allow'].includes(update.state)) {
     const { version, notes } = update;
     update = { state: 'installing', version }; renderUpdate();
     try { await writing; await desktop.installUpdate(); }          // the app restarts by itself
-    catch (e) { update = { state: 'install-failed', version, notes }; renderUpdate(); }
+    catch (e) { update = { state: e.message === 'allow' ? 'allow' : 'install-failed', version, notes }; renderUpdate(); }
     return;
   }
   update = { state: 'checking' }; renderUpdate();
@@ -2841,15 +2964,16 @@ function applyTheme() {
   const root = document.documentElement, tone = DARK_THEMES.includes(name) ? 'dark' : 'light';
   root.dataset.theme = name; root.dataset.tone = tone;
   // the title bar too: light or dark everywhere, and in the theme's own colour on Windows 11
-  const css = getComputedStyle(root), colour = v => follow ? null : css.getPropertyValue(v).trim();
-  desktop.setTheme({ dark: follow ? null : tone === 'dark', caption: colour('--bg'), text: colour('--text') });
+  const own = follow && !PHONE;                  // Windows matches itself; the phone's bars are painted by us
+  const css = getComputedStyle(root), colour = v => own ? null : css.getPropertyValue(v).trim();
+  desktop.setTheme({ dark: own ? null : tone === 'dark', caption: colour('--bg'), text: colour('--text') });
 }
 windowsDark.addEventListener('change', () => { if (state.settings.theme === 'system') applyTheme(); });
 function drawThemes() {
   const box = $('themes'); box.textContent = '';
   for (const [id, name, a, b] of THEMES) box.append(h('button', { type: 'button', class: 'theme-opt', 'data-id': id, 'aria-pressed': String(state.settings.theme === id),
     onclick: () => { state.settings.theme = cur().theme = id; save(); applyTheme(); drawThemes(); } },
-    h('i', { style: `background:linear-gradient(135deg,${a} 50%,${b} 50%)` }), h('span', {}, name)));
+    h('i', { style: `background:linear-gradient(135deg,${a} 50%,${b} 50%)` }), h('span', {}, PHONE && id === 'system' ? 'Match phone' : name)));
 }
 
 /* ───────────────────────── profiles ─────────────────────────
@@ -3044,6 +3168,19 @@ applyTheme();
 applyLang();
 loadCustomSound();
 applyScale();
+if (PHONE) {
+  $('nBody').placeholder = 'Write a note…';
+  $('title').placeholder = 'What needs to be done?';
+  window.__android.back = () => {                   // the back button: close what is open, then go to the first tab
+    if (popEl) { closePop(); return true; }
+    const open = [...document.querySelectorAll('dialog[open]')].pop();
+    if (open) { open.close(); return true; }
+    if (document.body.classList.contains('locked') || tab === 'tasks') return false;
+    setTab('tasks'); return true;
+  };
+  desktop.on('status', renderPhone);
+  desktop.on('resumed', () => { renderPhone(); tick(); });
+}
 renderChips(); render(); renderBanners();
 lockIfProtected();
 // a first start, a file from 1.0, or a restored copy: write both files straight away
@@ -3051,7 +3188,7 @@ if (!desktop.data || !desktop.settings || recovered || upgraded) save(); else sa
 tick();                                       // catch up on anything that came due while the app was closed
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 window.addEventListener('focus', tick);
-if (!asking) $('title').focus();
+if (!asking && !PHONE) $('title').focus();      // on a phone this would raise the keyboard at every start
 await desktop.ready();
 })();
 </script>

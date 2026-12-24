@@ -1,10 +1,10 @@
 # Task Reminder
 
-Tasks with deadlines, notes, tags and a calendar, in English and Arabic. For Windows 10 and 11.
+Tasks with deadlines, notes, tags and a calendar, in English and Arabic. For Windows 10 and 11, and for Android 8 or newer.
 
 It works offline. The only time it goes online is when you press **Check for updates**.
 
-## Install
+## Install on Windows
 
 1. Open the [latest release](https://github.com/SuperPotato-code/Task-Reminder/releases/latest).
 2. Download one installer and run it:
@@ -15,12 +15,25 @@ It works offline. The only time it goes online is when you press **Check for upd
 
 Don't want to install? Download `Task-Reminder.exe` instead, put it in a folder of its own and open it.
 
+## Install on Android
+
+1. On the phone, open the [latest release](https://github.com/SuperPotato-code/Task-Reminder/releases/latest) and download `Task-Reminder.apk`.
+2. Open the downloaded file. Android asks you to allow your browser to install apps: allow it, then press **Install**.
+   If Play Protect warns that it does not know the app, choose to install it anyway. The app does not come from the Play Store.
+3. Open Task Reminder and allow notifications, or reminders cannot reach you.
+
+On a phone everything is kept inside the app, so **uninstalling it deletes your tasks**: export first.
+To bring tasks over from a PC, use **Export everything** on the PC and **Import a file…** on the phone. The two do not sync.
+
+Some phones stop apps in the background to save battery. If reminders arrive late, let Task Reminder run in the
+background in the phone's battery settings.
+
 ## Profiles
 
 Up to five, from the picture button at the top. Each has its own tasks, notes, calendar marks, picture and theme.
 A profile can have a PIN, which keeps it from being opened in the app. **The PIN does not encrypt anything**: the data file can still be read.
 
-## Your files
+## Your files (Windows)
 
 Three things, side by side:
 
@@ -49,12 +62,15 @@ your own MP3 as the reminder sound, choose it again. Keep the 1.0 folder until y
 
 **Settings → Check for updates**. Nothing is checked or downloaded until you press it, and you never get a prompt.
 Your data and settings files are not touched.
+On Android, the first update asks you to allow Task Reminder to install apps.
 
-To build on your own PC: install [Node.js](https://nodejs.org) and [Rust](https://rustup.rs), then `npm ci` and `npm run build`.
+To build the Windows program on your own PC: install [Node.js](https://nodejs.org) and [Rust](https://rustup.rs), then `npm ci` and `npm run build`.
+The Android app is built with `android/build.sh`, which needs the Android SDK.
 
 | Folder | Contents |
 | --- | --- |
 | `src` | the screens (one HTML file) and the small bridge to the shell |
 | `src-tauri` | the shell, written with [Tauri](https://tauri.app): window, tray, files, notifications, updates |
-| `tests` | the Windows test that runs on GitHub before anything is published |
+| `android` | the Android app around the same screens: storage, files, reminders, updates |
+| `tests` | the Windows and Android tests that run on GitHub before anything is published |
 | `scripts` | writes the text of a release from the patch notes |

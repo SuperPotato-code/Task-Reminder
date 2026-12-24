@@ -1,11 +1,11 @@
-# Builds and tests the program on Windows. It publishes only when you press the button:
+# Builds and tests the program on Windows and the app on a simulated Android phone. It publishes only when you press the button:
 #   Actions tab → Release → Run workflow
 # To release a newer version later: raise "version" in package.json first.
 name: Release
 on:
   workflow_dispatch:
   push:
-    branches: [main, 'v2*']
+    branches: [main, 'v2*', 'v3*']
 
 permissions:
   contents: read
@@ -69,10 +69,61 @@ jobs:
           name: program
           path: out/
 
+  android:
+    name: Android app
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - name: There are patch notes for this version
+        run: node scripts/release-notes.mjs >/dev/null
+      - name: Build the app, and two test copies of it
+        run: |
+          android/build.sh out/Task-Reminder-unsigned.apk      # the one that gets released; Publish signs it
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -storepass throwaway -keypass throwaway \
+            -alias taskreminder -keyalg RSA -keysize 2048 -validity 30 -dname CN=test
+          export KEYSTORE="$RUNNER_TEMP/test.p12" KEYSTORE_PASSWORD=throwaway
+          android/build.sh out/test.apk --debug
+          android/build.sh out/newer.apk --debug --version 99.0.0
+          ls -l out
+      - name: Turn on hardware virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Start a simulated phone
+        run: |
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses >/dev/null || true
+          "$SDKMANAGER" emulator platform-tools "system-images;android-34;google_apis;x86_64" >/dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n phone \
+            -k "system-images;android-34;google_apis;x86_64" -d pixel_5
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          timeout 600 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 5; done' \
+            || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+      - name: Install it, use it, restart the phone, update it
+        run: node tests/android-smoke.mjs
+        timeout-minutes: 25
+      - name: Pictures the test took
+        if: always()
+        run: for f in shots/*.jpg; do [ -f "$f" ] && echo "SCREENSHOT $(basename "$f" .jpg) $(base64 -w0 "$f")"; done; true
+      - uses: actions/upload-artifact@v6
+        with:
+          name: android
+          path: out/Task-Reminder-unsigned.apk
+
   publish:
     name: Publish
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -85,6 +136,25 @@ jobs:
         with:
           name: program
           path: program
+      - uses: actions/download-artifact@v7
+        with:
+          name: android
+          path: android-app
+      - name: Sign the Android app with your key
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEY_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::The Android signing key is not set up, so nothing was released. Add the secrets ANDROID_KEY_BASE64 and ANDROID_KEY_PASSWORD under Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          echo "$ANDROID_KEY_BASE64" | base64 -di > "$RUNNER_TEMP/key.p12"
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/3[4-9]* | sort -V | tail -1)/apksigner"
+          "$APKSIGNER" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias taskreminder \
+            --out program/Task-Reminder.apk android-app/Task-Reminder-unsigned.apk
+          rm -f "$RUNNER_TEMP/key.p12"
+          "$APKSIGNER" verify program/Task-Reminder.apk
       - name: The current version
         run: |
           VERSION="$(jq -r .version package.json)"
@@ -94,7 +164,7 @@ jobs:
           fi
           node scripts/release-notes.mjs > notes.md
           gh release create "v$VERSION" "program/Task-Reminder-Setup-$VERSION.exe" \
-            "program/Task-Reminder-Setup-Offline-$VERSION.exe" program/Task-Reminder.exe \
+            "program/Task-Reminder-Setup-Offline-$VERSION.exe" program/Task-Reminder.exe program/Task-Reminder.apk \
             --target "$GITHUB_SHA" --title "Task Reminder $VERSION" --latest --notes-file notes.md
 
   try-update:

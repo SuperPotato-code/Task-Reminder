@@ -1,0 +1,341 @@
+// Installs the Android app on a simulated phone and uses it for real.
+// Run by .github/workflows/release.yml once the phone is running. It expects, in out/:
+//   test.apk   a test build of this version   ·   newer.apk   a test build calling itself 99.0.0, signed with the same key
+// It reaches into the app's screens the way the browser developer tools do (only possible in test builds),
+// and into Android with adb: taps on system dialogs, the list of notifications, restarting the phone.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import http from 'node:http';
+import fs from 'node:fs';
+import assert from 'node:assert';
+
+const version = JSON.parse(fs.readFileSync('package.json')).version;
+const APP = 'com.taskreminder.app';
+const PAGE = 'https://app.taskreminder.local/index.html';
+
+// Ending early must never count as passing.
+let finished = false;
+process.on('exit', code => { if (!finished && !code) { console.log('FAILED: the test stopped before its end'); process.exitCode = 1; } });
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const step = s => console.log('ok -', s);
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64e6, timeout: 120000 });
+const sh = cmd => adb('shell', cmd).replace(/\r/g, '');
+const tryTo = fn => { try { return fn(); } catch (e) { return ''; } };
+
+async function until(what, test, ms = 30000) {
+  const end = Date.now() + ms;
+  for (;;) {
+    try { const v = await test(); if (v) return v; } catch (e) { /* not yet */ }
+    if (Date.now() > end) throw new Error('timed out waiting for ' + what);
+    await sleep(500);
+  }
+}
+
+/* ── the screen, as Android sees it (for system dialogs) ── */
+function nodes() {
+  if (!tryTo(() => sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml'))) return [];
+  const xml = tryTo(() => sh('cat /sdcard/ui.xml'));
+  return [...xml.matchAll(/<node [^>]*>/g)].map(m => {
+    const a = n => (m[0].match(new RegExp(` ${n}="([^"]*)"`)) || [])[1] || '';
+    const [x1, y1, x2, y2] = (a('bounds').match(/\d+/g) || [0, 0, 0, 0]).map(Number);
+    return { text: a('text'), desc: a('content-desc'), id: a('resource-id'), pkg: a('package'), x: Math.round((x1 + x2) / 2), y: Math.round((y1 + y2) / 2) };
+  });
+}
+async function tap(what, test, ms = 30000) {
+  const n = await until(what, () => nodes().find(test), ms);
+  sh(`input tap ${n.x} ${n.y}`);
+  return n;
+}
+const words = () => nodes().map(n => n.text).filter(Boolean).join(' | ');
+
+/* ── pictures for the log ── */
+fs.mkdirSync('shots', { recursive: true });
+function picture(name) {
+  const png = execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64e6 });
+  fs.writeFileSync(`shots/${name}.png`, png);
+  tryTo(() => execFileSync('convert', [`shots/${name}.png`, '-resize', '420x', '-quality', '72', `shots/${name}.jpg`]));
+}
+
+/* ── the app's screens ── */
+const problems = [];
+let screens = null;
+async function connect() {
+  const pid = await until('the app process', () => sh(`pidof ${APP}`).trim());
+  adb('forward', 'tcp:9333', `localabstract:webview_devtools_remote_${pid}`);
+  const target = await until('the screens', async () => (await (await fetch('http://127.0.0.1:9333/json')).json()).find(t => t.url === PAGE), 60000);
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.onopen = resolve; ws.onerror = () => reject(new Error('cannot attach to the screens')); });
+  const waiting = new Map();
+  let last = 0;
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.id) { const w = waiting.get(m.id); waiting.delete(m.id); w && w(m); return; }
+    if (m.method === 'Runtime.exceptionThrown') problems.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text);
+    if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') problems.push(m.params.args.map(a => a.value || a.description).join(' '));
+    if (m.method === 'Log.entryAdded' && m.params.entry.level === 'error') problems.push(m.params.entry.text);
+  };
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++last;
+    const timer = setTimeout(() => reject(new Error(`no answer from the screens to ${method}`)), 30000);
+    waiting.set(id, m => { clearTimeout(timer); m.error ? reject(new Error(m.error.message)) : resolve(m.result); });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  await send('Runtime.enable');
+  await send('Log.enable');
+  const run = async expression => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  const q = JSON.stringify;
+  screens = {
+    run,
+    close: () => ws.close(),
+    click: sel => run(`document.querySelector(${q(sel)}).click()`),
+    clickText: (sel, text) => run(`[...document.querySelectorAll(${q(sel)})].find(e => e.textContent.trim() === ${q(text)}).click()`),
+    fill: (sel, value) => run(`{ const e = document.querySelector(${q(sel)}); e.value = ${q(value)};
+      e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }`),
+    text: sel => run(`document.querySelector(${q(sel)}).textContent`),
+    shown: sel => run(`(() => { const e = document.querySelector(${q(sel)}); return !!e && e.getClientRects().length > 0; })()`),
+  };
+  await until('the screens to be ready', () => run(`!!document.querySelector('#chips button')`));
+  return screens;
+}
+async function open(extra = '') {
+  screens?.close();
+  sh(`am start -W -n ${APP}/.MainActivity ${extra}`);
+  return connect();
+}
+/** adds a task due `seconds` from now (by the phone's clock) and returns its deadline */
+async function addTask(title, seconds) {
+  return screens.run(`(async () => {
+    const d = new Date(Date.now() + ${seconds} * 1000); d.setMilliseconds(0);
+    const two = n => String(n).padStart(2, '0');
+    const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('title', ${JSON.stringify(title)});
+    [...document.querySelectorAll('#chips button')].at(-1).click();
+    set('dueDate', two(d.getDate()) + '/' + two(d.getMonth() + 1) + '/' + d.getFullYear());
+    set('dueTime', two(d.getHours()) + ':' + two(d.getMinutes()) + ':' + two(d.getSeconds()));
+    document.querySelector('#addForm .primary').click();
+    await new Promise(r => setTimeout(r, 400));
+    return d.getTime();
+  })()`);
+}
+
+/* ── files, notifications, alarms ── */
+const file = name => JSON.parse(sh(`run-as ${APP} cat files/${name}`));
+const data = () => file('Task-Reminder-data.json');
+const posted = () => sh('cmd notification list').split('\n').filter(k => k.split('|')[1] === APP && !k.includes('ranker_group'));
+const records = () => sh('dumpsys notification --noredact').split(/^\s*NotificationRecord\(/m).slice(1).filter(r => r.split('\n')[0].includes(`pkg=${APP} `));
+const titles = () => records().map(r => (r.match(/android\.title=\S+ \((.*)\)\s*$/m) || [])[1]);
+const alarmSet = () => sh('dumpsys alarm').includes(`${APP}/.AlarmReceiver`);
+const phoneNow = () => Number(sh('date +%s').trim()) * 1000;
+async function leave() {                                        // go to the home screen and end the app's process
+  screens?.close(); screens = null;
+  sh('input keyevent KEYCODE_HOME');
+  await until('the app to be closed', () => { tryTo(() => sh(`am kill ${APP}`)); return !tryTo(() => sh(`pidof ${APP}`)).trim(); }, 30000);
+}
+
+/* ════════ the test ════════ */
+// what was on the phone, for the log, when something fails
+function diagnose() {
+  const attempt = (label, fn) => { try { console.log(`── ${label}\n${fn()}`); } catch (e) { console.log(`── ${label}: ${e.message}`); } };
+  attempt('on screen', words);
+  attempt('notifications', () => records().map(r => r.split('\n').slice(0, 60).join('\n')).join('\n') || '(none of ours)');
+  attempt('alarms', () => sh('dumpsys alarm').split('\n').filter(l => l.includes(APP)).join('\n') || '(none of ours)');
+  attempt('app problems', () => problems.join('\n') || '(none)');
+  attempt('phone log', () => adb('logcat', '-d', '-t', '3000').split('\n').filter(l => /taskreminder|AndroidRuntime|chromium|PackageInstaller/i.test(l)).slice(-80).join('\n'));
+  attempt('picture', () => { picture('99-failed'); return 'taken'; });
+}
+
+try {
+sh('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 0');
+sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
+tryTo(() => adb('uninstall', APP));
+adb('install', 'out/test.apk');
+
+/* first start */
+sh(`am start -W -n ${APP}/.MainActivity`);
+await tap('the question about notifications', n => /permission_allow_button$/.test(n.id), 60000);
+let app = await connect();
+assert.strictEqual(await app.run(`document.documentElement.classList.contains('phone')`), true);
+assert.strictEqual(await app.run(`window.isSecureContext && !!crypto.subtle`), true);
+assert.strictEqual(await app.run(`fetch('https://example.com').then(() => 'reached', () => 'blocked')`), 'blocked');
+assert.strictEqual(await app.run(`fetch('http://10.0.2.2:8123/latest').then(() => 'reached', () => 'blocked')`), 'blocked');
+problems.length = 0;                                             // those two refusals are meant to be logged
+await until('both files', () => data().tasks && file('Task-Reminder-settings.json').settings.dnd);
+step('installs, asks about notifications once, writes both files, and the screens cannot reach the internet');
+
+/* a task, the two new choices, and the screen fits */
+await app.fill('#title', 'Plain task');
+await app.clickText('#chips button', 'In 2 days');
+await app.click('#addForm .primary');
+await until('the task', () => data().tasks.length === 1);
+const midnight = t => new Date(t).setHours(0, 0, 0, 0);
+assert.strictEqual(Math.round((midnight(data().tasks[0].due) - midnight(phoneNow())) / 86400000), 2);
+await app.clickText('#chips button', 'In 4 days');
+assert.strictEqual(await app.run(`document.documentElement.scrollWidth <= document.documentElement.clientWidth`), true);
+await sleep(800); picture('01-tasks');
+assert(alarmSet(), 'an alarm for the two-day task');
+step('a task two days ahead, with its alarm set');
+
+/* the reminder arrives with the app closed */
+const before = posted().length;
+const due = await addTask('Call the office', 75);
+assert(posted().length === before, 'nothing before it is due');
+await leave();
+assert(alarmSet(), 'the alarm stays when the app is closed');
+await until('the reminder', () => titles().includes('⏰ Call the office'), 150000);
+assert(phoneNow() - due < 45000 && phoneNow() >= due - 2000, `rang ${(phoneNow() - due) / 1000} s from the deadline`);
+assert.strictEqual(posted().length, before + 1, 'one notification, not two');
+const channel = sh('dumpsys notification').split('\n').find(l => l.includes("mId='reminders-chime'")) || '';
+assert(channel.includes(`android.resource://${APP}/raw/chime`), 'the chime is the notification sound: ' + channel);
+sh('cmd statusbar expand-notifications'); await sleep(1500); picture('02-notification'); sh('cmd statusbar collapse');
+step('closed app: the reminder rings on time, once, with the app’s own chime');
+
+/* opening the app again does not ring again */
+app = await open();
+await sleep(3000);
+assert.strictEqual(posted().length, before + 1);
+assert((await app.text('#lists')).includes('Call the office'));
+step('opening the app afterwards shows it and stays quiet');
+
+/* two at once: one notification */
+const had = posted().length;
+await addTask('First of two', 70);
+await addTask('Second of two', 85);
+await leave();
+await until('the joint reminder', () => titles().includes('⏰ 2 tasks need attention'), 150000);
+await sleep(20000);
+assert.strictEqual(posted().length, had + 1, 'two tasks within a minute: one notification');
+step('two tasks due together arrive as one notification');
+
+/* a restarted phone still reminds */
+app = await open();
+await addTask('After the restart', 240);
+await leave();
+adb('reboot');
+await sleep(5000);
+adb('wait-for-device');
+await until('the phone to start again', () => sh('getprop sys.boot_completed').trim() === '1', 300000);
+await until('the alarm to be set again', alarmSet, 180000);
+sh('input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard');
+await until('the reminder after the restart', () => titles().includes('⏰ After the restart'), 360000);
+step('after a restart of the phone the reminder still comes, without opening the app');
+
+/* settings, themes, back button */
+app = await open();
+await app.click('#btnSettings');
+await until('settings', () => app.shown('#btnNotifSettings'));
+assert.strictEqual(await app.shown('#sLogin'), false);
+assert((await app.text('#phoneNotif')).includes('allowed'));
+await app.run(`document.querySelector('.theme-opt[data-id="black"]').click()`);
+await sleep(800); picture('03-settings-black');
+sh('input keyevent KEYCODE_BACK');
+await until('back to close Settings', async () => !await app.shown('#btnNotifSettings'));
+await app.click('#tabCal'); await sleep(800); picture('04-calendar-black');
+sh('input keyevent KEYCODE_BACK');
+await until('back to go to Tasks', () => app.run(`document.getElementById('tabTasks').getAttribute('aria-selected') === 'true'`));
+step('phone settings shown, theme changes, the back button closes things first');
+
+/* export through Android's file screen, delete, import it back */
+await app.click('#btnSettings');
+await app.click('#btnExportAll');
+await tap('the Save button', n => n.text.toUpperCase() === 'SAVE', 40000);
+const exported = await until('the saved file', () => sh('ls /sdcard/Download/').split('\n').find(f => f.startsWith('task-reminder-everything-')), 30000);
+const kept = data().tasks.length;
+await app.click('#sClose');
+await app.click('#lists button[aria-label="Delete"]');
+await until('a task to be deleted', () => data().tasks.length === kept - 1);
+await app.click('#btnSettings');
+await app.click('#btnImport');
+await tap('the exported file', n => n.text.startsWith('task-reminder-everything-'), 40000);
+await until('the question before replacing', () => app.shown('#askYes'));
+await app.click('#askYes');
+await until('the imported tasks', () => data().tasks.length === kept);
+await app.click('#sClose');
+step(`export and import through the phone’s own file screens (${exported})`);
+
+/* a PIN, and Arabic */
+await app.click('#btnSettings');
+await app.click('#sPinBtn');
+await app.fill('#pinNew', '2468'); await app.fill('#pinNew2', '2468');
+await app.click('#pinForm .primary');
+await until('the PIN', () => data().profiles[0].pin);
+await app.fill('#sLang', 'ar');
+await app.click('#sClose');
+sh('input keyevent KEYCODE_HOME'); await sleep(2000);
+app = await open();
+await until('the PIN question', () => app.shown('#lockPin'));
+await sleep(500); picture('05-locked');
+await app.fill('#lockPin', '2468'); await app.click('#lockForm .primary');
+await until('the app again', async () => !await app.shown('#lockPin'));
+await app.clickText('#chips button', 'بعد يومين');
+await sleep(800); picture('06-arabic');
+await app.click('#btnSettings');
+await app.click('#sPinBtn'); await app.fill('#pinOld', '2468'); await app.click('#pinRemove');
+await until('the PIN to be gone', () => !data().profiles[0].pin);
+await app.fill('#sLang', 'en');
+await app.click('#sClose');
+step('PIN asks again after leaving the app; Arabic');
+
+/* updating, against a stand-in for GitHub on this machine */
+const apk = fs.readFileSync('out/newer.apk');
+let digest = createHash('sha256').update('something else').digest('hex');
+const server = http.createServer((req, res) => {
+  console.log('update server asked for', req.url);
+  if (req.url === '/latest') return res.end(JSON.stringify({ tag_name: 'v99.0.0', body: "## What's new\n- A newer test version\n",
+    assets: [{ name: 'Task-Reminder.apk', browser_download_url: 'http://10.0.2.2:8123/app.apk', digest: 'sha256:' + digest, size: apk.length }] }));
+  if (req.url === '/app.apk') { res.writeHead(200, { 'Content-Length': apk.length }); return res.end(apk); }
+  res.writeHead(404); res.end();
+}).listen(8123);
+const installed = () => (sh(`dumpsys package ${APP}`).match(/versionName=(\S+)/) || [])[1];
+assert.strictEqual(installed(), version);
+const tasksBefore = data().tasks.map(t => t.id).sort();
+await leave();
+const askForUpdate = async () => {
+  app = await open('--es updateApi http://10.0.2.2:8123/latest');
+  await app.click('#btnSettings');
+  await app.click('#btnUpdate');
+  await until('the newer version to be offered', async () => (await app.text('#updateStatus')).includes('99.0.0'));
+};
+await askForUpdate();
+await app.click('#btnUpdate');
+await until('being asked to allow installs', async () => (await app.text('#updateStatus')).startsWith('Allow this app'));
+await sleep(2000); picture('07-allow-installs');
+sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`);
+sh('input keyevent KEYCODE_BACK'); await sleep(2000);
+await leave();                                   // some Android versions restart an app whose permissions change
+await askForUpdate();
+await app.click('#btnUpdate');
+await until('a damaged download to be refused', async () => (await app.text('#updateStatus')).startsWith('The update didn'), 120000);
+assert.strictEqual(installed(), version);
+step('an update that doesn’t match its checksum is thrown away');
+
+digest = createHash('sha256').update(apk).digest('hex');
+await leave();
+await askForUpdate();
+await app.click('#btnUpdate');
+const dialog = await tap('Android’s question whether to update', n => /^(UPDATE|INSTALL)$/i.test(n.text), 120000);
+console.log('tapped', dialog.text, 'in', dialog.pkg);
+await until('the new version to be installed', () => installed() === '99.0.0', 180000);
+screens?.close(); screens = null;
+await until('the message that it was updated', () => titles().includes('Task Reminder was updated'), 60000);
+app = await open();
+assert.deepStrictEqual(data().tasks.map(t => t.id).sort(), tasksBefore);
+await app.click('#btnSettings');
+assert.strictEqual(await app.text('#updateStatus'), 'Version 99.0.0');
+assert(alarmSet(), 'alarms are still set after updating');
+server.close();
+step('updates itself after one tap; tasks, settings and alarms are kept');
+
+assert.deepStrictEqual(problems, []);
+} catch (e) {
+  console.log(e);
+  diagnose();
+  process.exit(1);
+}
+finished = true;
+console.log('ALL ANDROID TESTS PASSED');
+process.exit(0);
