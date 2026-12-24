@@ -53,7 +53,7 @@ function diagnose(child, output) {
 }
 
 async function start(exe) {
-  const child = spawn(exe, [], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` } });
+  const child = spawn(exe, [], { stdio: ['ignore', 'pipe', 'pipe'] });
   const output = [];
   for (const stream of [child.stdout, child.stderr]) stream.on('data', d => output.push(String(d)));
   try { await until('the web engine', async () => (await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok, 60000); }
@@ -78,6 +78,11 @@ async function picture(page, name) {
 }
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const size = file => `${(fs.statSync(file).size / 1048576).toFixed(2)} MB`;
+
+// The test drives the window through the web engine's debugging port. Since WebView2 150 an elevated program (as on
+// this test machine) only takes that switch from the machine-wide policy, so it is set here, on the throwaway machine only.
+const POLICY = 'HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments';
+assert.strictEqual(spawnSync('reg', ['add', POLICY, '/v', 'Task-Reminder.exe', '/t', 'REG_SZ', '/d', `--remote-debugging-port=${PORT}`, '/f']).status, 0);
 
 /* ───────── install ───────── */
 console.log('installer', size(setup));
