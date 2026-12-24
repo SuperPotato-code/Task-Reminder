@@ -166,7 +166,7 @@ step('the eight sounds load');
 await page.click('#settingsForm .primary');
 await page.fill('#title', 'Send the weekly report'); await page.click('#chips button:has-text("Tomorrow")'); await page.click('#addForm button[type=submit]');
 await sleep(7500);
-for (const theme of ['white', 'grey', 'darkgrey', 'nearblack', 'black', 'purple', 'pink']) {
+for (const theme of ['white', 'grey', 'darkgrey', 'nearblack', 'black', 'purple', 'pink', 'sky', 'darkblue']) {
   await page.click('#btnSettings');
   await page.click(`.theme-opt[data-id="${theme}"]`);
   await page.click('#sClose');
@@ -174,7 +174,7 @@ for (const theme of ['white', 'grey', 'darkgrey', 'nearblack', 'black', 'purple'
   await sleep(300);
   await picture(page, `theme-${theme}`, 60);
 }
-await sleep(500); screenPicture('screen-pink');
+await sleep(500); screenPicture('screen-darkblue');
 await page.click('#btnSettings'); await page.click('.theme-opt[data-id="system"]');
 await page.click('#sClose');
 await page.locator('.row:has-text("Send the weekly report") .tools button').last().click();
@@ -235,6 +235,7 @@ await page.click('#sClose');
 
 /* ───────── profiles, with a PIN, in the real program ───────── */
 console.log('.. profiles');
+await page.click('#tabTasks');                     // the list is only redrawn while its own tab is open
 await page.click('#btnProfile'); await page.click('#addProfile');
 await page.fill('#pName', 'Private'); await page.fill('#pPin', '4821'); await page.fill('#pPin2', '4821');
 await picture(page, 'new-profile', 60);

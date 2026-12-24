@@ -3,6 +3,7 @@
 window.WHATS_NEW = {
   '2.2.0': {
     en: [
+      'Two new themes: Sky blue and Dark blue',
       'Profiles: up to 5, each with its own tasks, notes, calendar marks, picture and theme. What you had is in the first one',
       'Choose whether a profile also gets reminders from the others',
       'An optional PIN for each profile. It keeps the profile from being opened in the app; it does not encrypt your file',
@@ -10,6 +11,7 @@ window.WHATS_NEW = {
       'Fixed: Import now waits for your answer before replacing anything',
     ],
     ar: [
+      'مظهران جديدان: الأزرق السماوي والأزرق الداكن',
       'ملفات شخصية: حتى 5، لكل منها مهامه وملاحظاته وعلامات تقويمه وصورته ومظهره. وما كان لديك صار في الملف الأول',
       'اختر هل يستقبل الملف الشخصي تذكيرات الملفات الأخرى أيضًا',
       'رمز سري اختياري لكل ملف شخصي: يمنع فتحه داخل التطبيق، لكنه لا يشفّر ملف البيانات',

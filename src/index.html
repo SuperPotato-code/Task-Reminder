@@ -58,6 +58,20 @@ html[data-theme=pink]{
   --warn:#a5460a; --warn-bg:#fdedda;
   --ok:#067647; --shadow:0 1px 2px rgba(122,30,68,.07),0 1px 3px rgba(122,30,68,.09); --wk:#7a4fd6;
 }
+html[data-theme=sky]{
+  --bg:#d9edfb; --card:#f6fbff; --text:#0f2638; --muted:#466275; --line:#bcdbef;
+  --accent:#0a6aa8; --accent-ink:#ffffff; --accent-soft:#c9e6f9;
+  --danger:#c41d13; --danger-bg:#fde5e3;
+  --warn:#a5460a; --warn-bg:#fdedda;
+  --ok:#056b40; --shadow:0 1px 2px rgba(15,70,110,.07),0 1px 3px rgba(15,70,110,.09); --wk:#6d3fd0;
+}
+html[data-theme=darkblue]{
+  --bg:#0c1a33; --card:#132647; --text:#e7eefc; --muted:#a0b3d3; --line:#24416c;
+  --accent:#6fb6ff; --accent-ink:#06142b; --accent-soft:#1d3763;
+  --danger:#ff837a; --danger-bg:#3b1e2b;
+  --warn:#f7b267; --warn-bg:#362a1e;
+  --ok:#55d6a4; --shadow:none; --wk:#c9a8ff;
+}
 *{box-sizing:border-box}
 html{color-scheme:light}
 html[data-tone=dark]{color-scheme:dark}
@@ -861,8 +875,9 @@ const SOUNDS = ['bell', 'glass', 'doorbell', 'chord', 'cloud', 'koto', 'sonar', 
 // id, name, swatch colours in the picker
 const THEMES = [['system', 'Match Windows', '#f4f5f7', '#111317'], ['white', 'White', '#ffffff', '#2f5bea'], ['grey', 'Grey', '#c9cdd3', '#2448c4'],
   ['darkgrey', 'Dark grey', '#36393f', '#8fa6ff'], ['nearblack', 'Near black', '#1a1d23', '#7c97ff'], ['black', 'Black', '#000000', '#7c97ff'],
-  ['purple', 'Purple', '#251b3c', '#b995ff'], ['pink', 'Soft pink', '#fbdfe9', '#bf2f68']];
-const DARK_THEMES = ['darkgrey', 'nearblack', 'black', 'purple'];
+  ['purple', 'Purple', '#251b3c', '#b995ff'], ['pink', 'Soft pink', '#fbdfe9', '#bf2f68'],
+  ['sky', 'Sky blue', '#d9edfb', '#0a6aa8'], ['darkblue', 'Dark blue', '#132647', '#6fb6ff']];
+const DARK_THEMES = ['darkgrey', 'nearblack', 'black', 'purple', 'darkblue'];
 const DEFAULTS = { rev: 2, theme: 'system', defaultTime: '09:00:00', offsets: [86400, 7200, 0], customOffsets: [], repeatSec: 14400, soundMode: 'chime', soundVolume: 0.8, soundName: '', lang: 'en',
   closeToTray: true, openAtLogin: false, startMinimized: false, scaleToFit: false, calView: 'month', customSound: null, dnd: null };
 const isHM = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
@@ -1004,7 +1019,7 @@ const AR = {
   'Desktop app': 'تطبيق سطح المكتب',
   'Start with Windows': 'التشغيل مع ويندوز', 'Keep running in the tray when closed': 'البقاء في منطقة الأيقونات عند الإغلاق',
   'Minimizing the window sends it there too.': 'تصغير النافذة ينقلها إلى هناك أيضًا.', 'Start minimized': 'البدء مصغّرًا',
-  'Theme': 'المظهر', 'Match Windows': 'حسب ويندوز', 'White': 'أبيض', 'Grey': 'رمادي', 'Dark grey': 'رمادي داكن', 'Near black': 'شبه أسود', 'Black': 'أسود', 'Soft pink': 'وردي فاتح',
+  'Theme': 'المظهر', 'Match Windows': 'حسب ويندوز', 'White': 'أبيض', 'Grey': 'رمادي', 'Dark grey': 'رمادي داكن', 'Near black': 'شبه أسود', 'Black': 'أسود', 'Soft pink': 'وردي فاتح', 'Sky blue': 'أزرق سماوي', 'Dark blue': 'أزرق داكن',
   'Bell': 'جرس', 'Glass': 'زجاج', 'Doorbell': 'جرس الباب', 'Chord': 'نغمة وترية', 'Cloud': 'سحابة', 'Koto': 'كوتو', 'Sonar': 'سونار', 'Polite': 'نغمة هادئة',
   'Close': 'إغلاق', 'What’s new in this version': 'الجديد في هذا الإصدار',
   '2 days before': 'قبل يومين', '6 hours before': 'قبل 6 ساعات', '3 hours before': 'قبل 3 ساعات', '2 hours before': 'قبل ساعتين',
