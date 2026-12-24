@@ -42,9 +42,22 @@ function lookAtNetwork() {
   for (const line of lines) if (!['127.0.0.1', '::1', '0.0.0.0', '::'].includes(line.split(' ')[0])) seen.add(line);
 }
 
+// what was going on, for the log, when the program does not come up
+function diagnose(child, output) {
+  console.log('program still running:', alive(child), 'exit code:', child.exitCode, child.signalCode);
+  console.log('program output:', output.join('') || '(none)');
+  console.log(ps("Get-CimInstance Win32_Process | Where-Object { $_.Name -in 'Task-Reminder.exe','msedgewebview2.exe' } | ForEach-Object { \"$($_.ProcessId) <- $($_.ParentProcessId) $($_.CommandLine)\" }"));
+  console.log(ps(`Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -eq ${PORT} | Out-String`));
+  console.log(ps("Get-WinEvent -FilterHashtable @{LogName='Application'; StartTime=(Get-Date).AddMinutes(-5); Level=1,2} -ErrorAction SilentlyContinue | Select-Object -First 5 | Format-List ProviderName, Message | Out-String"));
+  for (const dir of [installDir, path.join(process.env.LOCALAPPDATA, 'com.taskreminder.desktop')]) console.log(dir, fs.existsSync(dir) ? fs.readdirSync(dir).join(', ') : '(missing)');
+}
+
 async function start(exe) {
-  const child = spawn(exe, [], { stdio: 'ignore', env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` } });
-  await until('the web engine', async () => (await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok, 90000);
+  const child = spawn(exe, [], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` } });
+  const output = [];
+  for (const stream of [child.stdout, child.stderr]) stream.on('data', d => output.push(String(d)));
+  try { await until('the web engine', async () => (await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok, 60000); }
+  catch (e) { diagnose(child, output); throw e; }
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
   const page = await until('the window', () => browser.contexts()[0].pages().find(p => p.url().includes('tauri.localhost')));
   const errors = [];
