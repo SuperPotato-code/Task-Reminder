@@ -126,8 +126,9 @@ async function addTask(title, seconds) {
 /* ── files, notifications, alarms ── */
 const file = name => JSON.parse(sh(`run-as ${APP} cat files/${name}`));
 const data = () => file('Task-Reminder-data.json');
-const posted = () => sh('cmd notification list').split('\n').filter(k => k.split('|')[1] === APP && !k.includes('ranker_group'));
 const records = () => sh('dumpsys notification --noredact').split(/^\s*NotificationRecord\(/m).slice(1).filter(r => r.split('\n')[0].includes(`pkg=${APP} `));
+// the notifications of ours that are on the phone now, one key each
+const posted = () => [...new Set(records().map(r => (r.split('\n')[0].match(/key=(\S+?):/) || [])[1]).filter(k => k && !k.includes('ranker_group')))];
 const titles = () => records().map(r => (r.match(/android\.title=\S+ \((.*)\)\s*$/m) || [])[1]);
 const alarmSet = () => sh('dumpsys alarm').includes(`${APP}/.AlarmReceiver`);
 const phoneNow = () => Number(sh('date +%s').trim()) * 1000;

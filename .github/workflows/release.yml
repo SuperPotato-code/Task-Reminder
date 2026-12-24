@@ -109,6 +109,8 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           timeout 600 bash -c 'adb wait-for-device; until [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; do sleep 5; done' \
             || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
+      - name: A tool to shrink the test's pictures
+        run: command -v convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null || (sudo apt-get update -q >/dev/null && sudo apt-get install -y -q imagemagick >/dev/null)
       - name: Install it, use it, restart the phone, update it
         run: node tests/android-smoke.mjs
         timeout-minutes: 25

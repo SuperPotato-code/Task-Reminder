@@ -1078,7 +1078,7 @@ const AR = {
   'Export and import work on the profile you are in.': 'يعمل التصدير والاستيراد على الملف الشخصي الحالي.',
   'Test notification sent — pull down from the top of the screen': 'تم إرسال إشعار تجريبي — اسحب من أعلى الشاشة',
   'Download and install': 'تنزيل وتثبيت', 'Allow this app to install updates on the screen that opened, then come back and press the button again.': 'اسمح لهذا التطبيق بتثبيت التحديثات من الشاشة التي ظهرت، ثم ارجع واضغط الزر مرة أخرى.',
-  'Reminders': 'التذكيرات', 'Open the app to keep getting reminders.': 'افتح التطبيق حتى تستمر التذكيرات بالوصول.',
+  'Due now': 'حان موعدها', 'Reminders': 'التذكيرات', 'Open the app to keep getting reminders.': 'افتح التطبيق حتى تستمر التذكيرات بالوصول.',
   // placeholders & labels
   'What needs to be done? e.g. Send the weekly report': 'ما المطلوب؟ مثال: إرسال التقرير الأسبوعي',
   'Details (optional)': 'التفاصيل (اختياري)', 'Date (DD/MM/YYYY)': 'التاريخ (يوم/شهر/سنة)', 'Deadline date': 'تاريخ الموعد النهائي', 'Pick a date': 'اختيار تاريخ',
@@ -1852,7 +1852,7 @@ function noticeOf(due, now) {
   if (due.length === 1) {
     const x = due[0];
     if (secret(x)) return { title: `⏰ Reminder from ${profileName(x.p)}`, body: 'A task needs attention' };
-    return { title: '⏰ ' + who(x) + x.t.title, body: relText(x.t, now) };
+    return { title: '⏰ ' + who(x) + x.t.title, body: Math.abs(x.t.due - now) < 5 * SEC ? 'Due now' : relText(x.t, now) };
   }
   const lines = due.filter(x => !secret(x)).map(x => ({ n: 1, text: '• ' + who(x) + x.t.title }));
   for (const p of new Set(due.filter(secret).map(x => x.p))) {
