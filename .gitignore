@@ -4,3 +4,4 @@ src-tauri/gen/
 Task-Reminder-data*.json
 Task-Reminder-settings*.json
 Task-Reminder-backups/
+shots/

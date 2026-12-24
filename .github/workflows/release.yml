@@ -44,6 +44,10 @@ jobs:
       - name: Install it, use it, uninstall it
         run: node tests/windows-smoke.mjs
         timeout-minutes: 10
+      - name: Pictures the test took
+        if: always()
+        shell: bash
+        run: for f in shots/*.jpg; do [ -f "$f" ] && echo "SCREENSHOT $(basename "$f" .jpg) $(base64 -w0 "$f")"; done; true
       - name: Name the files for the release
         shell: bash
         run: |

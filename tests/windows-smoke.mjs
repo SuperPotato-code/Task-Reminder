@@ -14,6 +14,10 @@ const installDir = path.join(process.env.LOCALAPPDATA, 'Task Reminder');
 const RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const PORT = 9222;
 
+// Ending early must never count as passing.
+let finished = false;
+process.on('exit', code => { if (!finished && !code) { console.log('FAILED: the test stopped before its end'); process.exitCode = 1; } });
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const step = s => console.log('ok -', s);
 const ps = script => execFileSync('powershell', ['-NoProfile', '-Command', script + '\nexit 0'], { encoding: 'utf8' }).trim();
@@ -73,8 +77,8 @@ async function stop({ child, browser }) {
   await sleep(1500);
 }
 async function picture(page, name) {
-  const jpg = await page.screenshot({ type: 'jpeg', quality: 55 });
-  console.log(`SCREENSHOT ${name} ${jpg.toString('base64')}`);
+  fs.mkdirSync('shots', { recursive: true });
+  await page.screenshot({ type: 'jpeg', quality: 45, path: `shots/${name}.jpg` });
 }
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const size = file => `${(fs.statSync(file).size / 1048576).toFixed(2)} MB`;
@@ -142,17 +146,21 @@ assert(looked > 0, 'the network check saw nothing at all, not even the test conn
 assert.deepStrictEqual([...seen], [], 'the program talked to another computer without being asked');
 step('no connection to any other computer');
 
+console.log('.. months view');
 await page.click('#tabCal'); await page.click('#viewMonths'); await picture(page, 'months');
+console.log('.. update button');
 await page.click('#btnSettings');
 await page.click('#btnUpdate');
 await page.waitForFunction(() => !document.querySelector('#btnUpdate').disabled, null, { timeout: 60000 });
 console.log('update check says:', await page.textContent('#updateStatus'));
 assert.deepStrictEqual(app.errors, []);
+console.log('.. closing the program');
 await stop(app);
 
 /* ───────── installing again and uninstalling leave the two files alone ───────── */
 const before = [fs.readFileSync(dataFile, 'utf8'), fs.readFileSync(settingsFile, 'utf8')];
 const same = () => { assert.strictEqual(fs.readFileSync(dataFile, 'utf8'), before[0]); assert.strictEqual(fs.readFileSync(settingsFile, 'utf8'), before[1]); };
+console.log('.. installing again');
 assert.strictEqual(spawnSync(setup, ['/S']).status, 0);
 same(); step('installing over it keeps both files');
 
@@ -170,4 +178,5 @@ assert.strictEqual(spawnSync(path.join(installDir, 'uninstall.exe'), ['/S']).sta
 await until('the program to be removed', () => !fs.existsSync(exe), 60000);
 same(); step('uninstalling keeps both files');
 console.log(`all good, version ${version}`);
+finished = true;
 process.exit(0);
