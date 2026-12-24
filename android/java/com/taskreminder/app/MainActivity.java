@@ -50,6 +50,8 @@ public class MainActivity extends Activity {
     private static final int ASK_NOTIFICATIONS = 3;
 
     private static MainActivity current;
+    /** Android's "update this app?" question, waiting until the app is in front: it can't be opened from behind */
+    private static Intent question;
 
     private WebView web;
     private Store store;
@@ -58,6 +60,7 @@ public class MainActivity extends Activity {
     private String saveContents;
     private int installRequest;
     private volatile Updater.Release found;
+    private boolean inFront;
     /** true while another screen that the app itself opened is in front (file picker, permission, installer) */
     private boolean expectingReturn;
 
@@ -158,6 +161,25 @@ public class MainActivity extends Activity {
         js("window.__android && window.__android.emit('" + name + "')");
     }
 
+    static void confirmInstall(Intent confirm) {
+        question = confirm;
+        MainActivity a = current;
+        if (a != null && a.inFront) a.askQuestion();
+    }
+
+    private void askQuestion() {
+        Intent ask = question;
+        question = null;
+        if (ask == null) return;
+        try {
+            expectingReturn = true;
+            startActivity(ask);
+        } catch (ActivityNotFoundException e) {
+            expectingReturn = false;
+            installFailed();
+        }
+    }
+
     static void installFailed() {
         MainActivity a = current;
         if (a != null && a.installRequest != 0) {
@@ -207,6 +229,14 @@ public class MainActivity extends Activity {
         web.onResume();
         web.resumeTimers();
         emit("resumed");
+        inFront = true;
+        askQuestion();
+    }
+
+    @Override
+    protected void onPause() {
+        inFront = false;
+        super.onPause();
     }
 
     @Override
@@ -434,7 +464,6 @@ public class MainActivity extends Activity {
                         File apk = new File(getCacheDir(), "update.apk");
                         Updater.download(release, apk);
                         installRequest = id;
-                        expectingReturn = true;
                         Updater.install(MainActivity.this, apk);
                     } catch (Exception e) {
                         installRequest = 0;

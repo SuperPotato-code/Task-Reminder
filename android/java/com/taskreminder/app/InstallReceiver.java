@@ -14,7 +14,7 @@ public class InstallReceiver extends BroadcastReceiver {
         if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
             // Android asks the person itself whether to update
             Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (confirm != null) context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            if (confirm != null) MainActivity.confirmInstall(confirm);
         } else if (status != PackageInstaller.STATUS_SUCCESS) {
             MainActivity.installFailed();
         }

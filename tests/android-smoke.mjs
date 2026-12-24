@@ -165,6 +165,7 @@ assert.strictEqual(await app.run(`window.isSecureContext && !!crypto.subtle`), t
 assert.strictEqual(await app.run(`fetch('https://example.com').then(() => 'reached', () => 'blocked')`), 'blocked');
 assert.strictEqual(await app.run(`fetch('http://10.0.2.2:8123/latest').then(() => 'reached', () => 'blocked')`), 'blocked');
 problems.length = 0;                                             // those two refusals are meant to be logged
+assert.strictEqual(await app.run(`(async () => { const a = new Audio('sounds/bell.mp3'); a.volume = 0.1; await a.play(); const ok = a.duration > 0; a.pause(); return ok; })()`), true);
 await until('both files', () => data().tasks && file('Task-Reminder-settings.json').settings.dnd);
 step('installs, asks about notifications once, writes both files, and the screens cannot reach the internet');
 
@@ -257,6 +258,22 @@ await app.click('#askYes');
 await until('the imported tasks', () => data().tasks.length === kept);
 await app.click('#sClose');
 step(`export and import through the phone’s own file screens (${exported})`);
+
+/* your own sound file */
+adb('push', 'src/sounds/koto.mp3', '/sdcard/Download/my-sound.mp3');
+await app.click('#btnSettings');
+await app.click('#btnPickSound');
+await tap('the sound file', n => n.text.startsWith('my-sound'), 40000);
+await until('the file to be taken', async () => (await app.text('#soundName')).includes('my-sound'));
+await app.fill('#sSoundMode', 'custom');
+const channels = () => sh('dumpsys notification').split('\n').filter(l => l.includes("mId='reminders-"));
+await until('a channel with that sound', () => channels().some(l => l.includes("mId='reminders-custom-") && l.includes('content://media/') && !l.includes('mDeleted=true')), 30000);
+await app.click('#btnTestNotif');
+await until('the test notification', () => titles().includes('Task Reminder'));
+assert(records().some(r => /mSound= content:\/\/media\//.test(r)), 'it rings with your own file');
+await app.fill('#sSoundMode', 'chime');
+await app.click('#sClose');
+step('your own audio file becomes the notification sound');
 
 /* a PIN, and Arabic */
 await app.click('#btnSettings');

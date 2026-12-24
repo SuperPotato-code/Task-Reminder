@@ -439,6 +439,7 @@ html.phone .num{width:62px!important}
 }
 
 /* what only one of the two shows */
+#settingsForm>div.pc-only,#settingsForm>div.phone-only{display:grid;gap:14px}   /* the same spacing as around them */
 html.phone .pc-only{display:none!important}
 html:not(.phone) .phone-only{display:none!important}
 
@@ -894,7 +895,7 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
   </div>
 </div>
 
-<div id="toast" popover="manual" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
+<div id="toast" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
 <script src="bridge.js"></script>
 <script src="whats-new.js"></script>
@@ -1297,6 +1298,7 @@ function applyLang() {                         // call after state.settings.lang
 
 
 const $ = id => document.getElementById(id);
+if (HTMLElement.prototype.showPopover) $('toast').setAttribute('popover', 'manual');   // older phone browsers don't have popovers
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const pad = n => String(n).padStart(2, '0');
 
@@ -1876,6 +1878,7 @@ function toast(msg, undo) {
   $('toastMsg').textContent = msg;
   const u = $('toastUndo'); u.hidden = !undo; u.onclick = () => { undo && undo(); hideToast(); };
   const el = $('toast'); el.classList.add('show');
+  if (!el.showPopover) ([...document.querySelectorAll('dialog[open]')].pop() || document.body).append(el);      // the older way of staying above a dialog
   try { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover(); } catch (e) {}      // top layer: stays visible above an open dialog
   clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 7000);
 }
