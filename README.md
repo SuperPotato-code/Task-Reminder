@@ -1,6 +1,6 @@
 # Task Reminder
 
-Tasks with deadlines, notes, tags and a Kuwait holiday calendar, in English and Arabic. For Windows 10 and 11.
+Tasks with deadlines, notes, tags and a calendar, in English and Arabic. For Windows 10 and 11.
 
 It works offline. The only time it goes online is when you press **Check for updates**.
 
@@ -41,11 +41,6 @@ your own MP3 as the reminder sound, choose it again. Keep the 1.0 folder until y
 
 **Settings → Check for updates**. Nothing is checked or downloaded until you press it, and you never get a prompt.
 Your data and settings files are not touched.
-
-## For releasing a new version
-
-1. Raise `version` in `package.json` and merge the change into `main`.
-2. On GitHub: **Actions → Release → Run workflow**.
 
 To build on your own PC: install [Node.js](https://nodejs.org) and [Rust](https://rustup.rs), then `npm ci` and `npm run build`.
 
