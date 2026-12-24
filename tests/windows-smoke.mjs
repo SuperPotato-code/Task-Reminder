@@ -61,10 +61,21 @@ function diagnose(child, output) {
   for (const dir of [installDir, path.join(process.env.LOCALAPPDATA, 'com.taskreminder.desktop')]) console.log(dir, fs.existsSync(dir) ? fs.readdirSync(dir).join(', ') : '(missing)');
 }
 
-// Is the program's window on screen, and if so: minimized or maximized?
-const windowState = pid => ps(`Add-Type -Name W -Namespace T -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h);'
-  $h = (Get-Process -Id ${pid}).MainWindowHandle
-  if ($h -eq 0) { 'none' } elseif ([T.W]::IsIconic($h)) { 'minimized' } elseif ([T.W]::IsZoomed($h)) { 'maximized' } else { 'normal' }`);
+// Is the program's own window on screen, and if so: minimized or maximized? It is looked up by its title: the
+// program also has invisible helper windows, which .NET's "MainWindowHandle" can take for the main one.
+const windowState = pid => ps(`Add-Type -Name W -Namespace T -MemberDefinition '
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindowEx(System.IntPtr parent, System.IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h);
+    [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h);'
+  $h = [System.IntPtr]::Zero
+  do {
+    $h = [T.W]::FindWindowEx([System.IntPtr]::Zero, $h, [NullString]::Value, 'Task Reminder')
+    $owner = 0
+    if ($h -ne [System.IntPtr]::Zero) { [void][T.W]::GetWindowThreadProcessId($h, [ref]$owner) }
+  } while ($h -ne [System.IntPtr]::Zero -and $owner -ne ${pid})
+  if ($h -eq [System.IntPtr]::Zero) { 'missing' } elseif (-not [T.W]::IsWindowVisible($h)) { 'none' } elseif ([T.W]::IsIconic($h)) { 'minimized' } elseif ([T.W]::IsZoomed($h)) { 'maximized' } else { 'normal' }`);
 
 async function start(exe, args = []) {
   const child = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -237,7 +248,7 @@ let run = await startWith({ maximized: true }, { startMinimized: true, closeToTr
 assert.strictEqual(run.shows, 'none', 'should be in the tray only');
 const again = spawn(exe, [], { stdio: 'ignore' });
 await until('the second start to hand over', () => !alive(again));
-await until('the window to appear', () => windowState(run.child.pid) !== 'none');
+await until('the window to appear', () => !['none', 'missing'].includes(windowState(run.child.pid)));
 assert.strictEqual(windowState(run.child.pid), 'maximized', 'it was maximized last time');
 await stop(run);
 step('start minimized: in the tray; opening it again shows the window as it was');
