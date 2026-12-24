@@ -148,8 +148,8 @@ jobs:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -z "$ANDROID_KEY_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::error::The Android signing key is not set up, so nothing was released. Add the secrets ANDROID_KEY_BASE64 and ANDROID_KEY_PASSWORD under Settings → Secrets and variables → Actions."
-            exit 1
+            echo "::warning::No Android signing key yet, so this is released for Windows only. To add the Android app later: add the secrets ANDROID_KEY_BASE64 and ANDROID_KEY_PASSWORD, then run this again."
+            exit 0
           fi
           echo "$ANDROID_KEY_BASE64" | base64 -di > "$RUNNER_TEMP/key.p12"
           APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/3[4-9]* | sort -V | tail -1)/apksigner"
@@ -160,13 +160,22 @@ jobs:
       - name: The current version
         run: |
           VERSION="$(jq -r .version package.json)"
+          APK=program/Task-Reminder.apk              # only there if the step above had the key
+          [ -f "$APK" ] || export NO_APK=1
+          node scripts/release-notes.mjs > notes.md
           if gh release view "v$VERSION" >/dev/null 2>&1; then
+            # released for Windows before the Android key was there: add the Android app to it now
+            if [ -f "$APK" ] && ! gh release view "v$VERSION" --json assets -q '.assets[].name' | grep -qx Task-Reminder.apk; then
+              gh release upload "v$VERSION" "$APK"
+              gh release edit "v$VERSION" --notes-file notes.md
+              exit 0
+            fi
             echo "::error::v$VERSION is already released. Raise the version in package.json first."
             exit 1
           fi
-          node scripts/release-notes.mjs > notes.md
-          gh release create "v$VERSION" "program/Task-Reminder-Setup-$VERSION.exe" \
-            "program/Task-Reminder-Setup-Offline-$VERSION.exe" program/Task-Reminder.exe program/Task-Reminder.apk \
+          files=("program/Task-Reminder-Setup-$VERSION.exe" "program/Task-Reminder-Setup-Offline-$VERSION.exe" program/Task-Reminder.exe)
+          if [ -f "$APK" ]; then files+=("$APK"); fi
+          gh release create "v$VERSION" "${files[@]}" \
             --target "$GITHUB_SHA" --title "Task Reminder $VERSION" --latest --notes-file notes.md
 
   try-update:

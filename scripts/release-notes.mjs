@@ -17,6 +17,8 @@ console.log([
   '## Which file do I download?',
   `- **Task-Reminder-Setup-${version}.exe** is the normal installer.`,
   `- **Task-Reminder-Setup-Offline-${version}.exe** is for a PC without internet. It is much bigger, because it carries the Microsoft component (WebView2) the app needs, and installs it only if the PC does not have it.`,
-  '- **Task-Reminder.apk** is the app for Android phones (Android 8 or newer). Open this page on the phone and download it.',
+  process.env.NO_APK
+    ? '- The Android app is not on this page yet. It will be added later.'
+    : '- **Task-Reminder.apk** is the app for Android phones (Android 8 or newer). Open this page on the phone and download it.',
   '- Already have the app, on a PC or a phone? Use Settings → Check for updates. You need none of these files.',
 ].join('\n'));
