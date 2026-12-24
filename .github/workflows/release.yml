@@ -119,3 +119,32 @@ jobs:
           gh release create "v$VERSION" "program/Task-Reminder-Setup-$VERSION.exe" program/Task-Reminder.exe \
             --target "$GITHUB_SHA" --title "Task Reminder $VERSION" --latest --generate-notes \
             --notes "To install, download Task-Reminder-Setup-$VERSION.exe. Already have 2.0 or newer? Use Settings → Check for updates."
+
+  try-update:
+    name: Try the update button
+    needs: publish
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/cache/restore@v5
+        with:
+          path: |
+            ~/.cargo/registry
+            src-tauri/target
+          key: rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
+      - name: Build a copy that calls itself older
+        shell: bash
+        run: npm run build -- --no-bundle --config '{"version":"0.9.9"}'
+      - uses: actions/download-artifact@v7
+        with:
+          name: program
+          path: released
+      - name: Let it update itself from the new release
+        run: node tests/windows-update.mjs
+        timeout-minutes: 12

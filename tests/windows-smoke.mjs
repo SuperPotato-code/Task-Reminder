@@ -24,6 +24,11 @@ const ps = script => execFileSync('powershell', ['-NoProfile', '-Command', scrip
 const regValue = (key, name) => { const r = spawnSync('reg', ['query', key, '/v', name], { encoding: 'utf8' }); return r.status === 0 ? r.stdout : ''; };
 const alive = child => child.exitCode === null && child.signalCode === null;
 
+const TOASTS = `[void][Windows.UI.Notifications.ToastNotificationManager,Windows.UI.Notifications,ContentType=WindowsRuntime]
+  $h = [Windows.UI.Notifications.ToastNotificationManager]::History`;
+const clearToasts = () => ps(`${TOASTS}; $h.Clear('com.taskreminder.desktop')`);
+const toasts = () => ps(`${TOASTS}; @($h.GetHistory('com.taskreminder.desktop')).Count`);
+
 async function until(what, test, ms = 30000) {
   const end = Date.now() + ms;
   for (;;) {
@@ -116,7 +121,10 @@ await until('the start-up entry', () => regValue(RUN, 'Task Reminder').includes(
 await page.uncheck('#sLogin');
 await until('the start-up entry to go', () => !regValue(RUN, 'Task Reminder'));
 step('"start with Windows" adds and removes its entry');
+clearToasts();
 await page.click('#btnTestNotif');
+await sleep(3000);
+console.log('pop-ups Windows has on record (installed):', toasts());
 await page.check('#sFit'); await sleep(500); await page.uncheck('#sFit');
 await picture(page, 'settings');
 await page.click('#settingsForm .primary');
@@ -164,19 +172,25 @@ console.log('.. installing again');
 assert.strictEqual(spawnSync(setup, ['/S']).status, 0);
 same(); step('installing over it keeps both files');
 
-/* ───────── the .exe alone, copied to another folder ───────── */
+/* ───────── uninstall, then the .exe alone in another folder (no installer, no Start menu entry) ───────── */
 const portable = fs.mkdtempSync(path.join(os.tmpdir(), 'tr portable مجلد-'));
-fs.copyFileSync(exe, path.join(portable, 'Task-Reminder.exe'));
-app = await start(path.join(portable, 'Task-Reminder.exe'));
-await until('files next to the copy', () => fs.existsSync(path.join(portable, 'Task-Reminder-data.json')) && fs.existsSync(path.join(portable, 'Task-Reminder-settings.json')));
-console.log('next to a copied .exe:', fs.readdirSync(portable).join(', '));
-assert.deepStrictEqual(app.errors, []);
-await stop(app);
-step('a copied .exe keeps its files beside itself');
-
+const lone = path.join(portable, 'Task-Reminder.exe');
+fs.copyFileSync(exe, lone);
 assert.strictEqual(spawnSync(path.join(installDir, 'uninstall.exe'), ['/S']).status, 0);
 await until('the program to be removed', () => !fs.existsSync(exe), 60000);
 same(); step('uninstalling keeps both files');
+
+app = await start(lone);
+await until('files next to the copy', () => fs.existsSync(path.join(portable, 'Task-Reminder-data.json')) && fs.existsSync(path.join(portable, 'Task-Reminder-settings.json')));
+console.log('next to a copied .exe:', fs.readdirSync(portable).join(', '));
+clearToasts();
+await app.page.click('#btnSettings');
+await app.page.click('#btnTestNotif');
+await sleep(3000);
+console.log('pop-ups Windows has on record (copied .exe):', toasts());
+assert.deepStrictEqual(app.errors, []);
+await stop(app);
+step('a copied .exe keeps its files beside itself');
 console.log(`all good, version ${version}`);
 finished = true;
 process.exit(0);
