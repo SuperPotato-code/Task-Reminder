@@ -1,0 +1,6 @@
+The notification sounds in this folder come from "Notifications" by Aarni Koskela
+https://github.com/akx/Notifications
+used under its CC0 (public domain) licence option. They were converted to MP3 and evened out in volume.
+
+bell = Information_Bell, glass = Glass, doorbell = Doorbell, chord = Chord,
+cloud = Cloud, koto = Koto, sonar = Sonar, polite = Polite

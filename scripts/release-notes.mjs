@@ -1,0 +1,21 @@
+// Prints the text of the GitHub release for the version in package.json, from src/whats-new.js.
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const box = { window: {} };
+vm.runInNewContext(fs.readFileSync('src/whats-new.js', 'utf8'), box);
+const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+const notes = box.window.WHATS_NEW[version];
+if (!notes) {
+  console.error(`src/whats-new.js has nothing about version ${version}`);
+  process.exit(1);
+}
+const list = lines => lines.map(line => `- ${line}`);
+console.log([
+  "## What's new", ...list(notes.en), '',
+  '## ما الجديد', ...list(notes.ar), '',
+  '## Which file do I download?',
+  `- **Task-Reminder-Setup-${version}.exe** is the normal installer.`,
+  `- **Task-Reminder-Setup-Offline-${version}.exe** is for a PC without internet. It is much bigger, because it carries the Microsoft component (WebView2) the app needs, and installs it only if the PC does not have it.`,
+  '- Already have the app? Use Settings → Check for updates. You need neither installer.',
+].join('\n'));

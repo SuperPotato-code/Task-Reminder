@@ -14,18 +14,54 @@
   --ok:#067647; --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);
   --wk:#7a4fd6;                       /* Friday + Saturday */
 }
-@media (prefers-color-scheme:dark){
-  :root{
-    --bg:#111317; --card:#1a1d23; --text:#e8eaed; --muted:#9aa3b2; --line:#2a2f38;
-    --accent:#7c97ff; --accent-ink:#0b1020; --accent-soft:#1d2540;
-    --danger:#ff6b60; --danger-bg:#2e1614;
-    --warn:#f5a54a; --warn-bg:#2b2010;
-    --ok:#47cd89; --shadow:none;
-    --wk:#a98bff;
-  }
+/* Themes. The values above are "White". Every theme has its own weekend colour (--wk) that stands out on it.
+   --bg and --text are also used for the window's title bar, so keep them as #rrggbb. */
+html[data-theme=grey]{
+  --bg:#c9cdd3; --card:#e3e5e9; --text:#16181c; --muted:#454d59; --line:#b1b6bf;
+  --accent:#2448c4; --accent-ink:#ffffff; --accent-soft:#cdd8f6;
+  --danger:#b01409; --danger-bg:#f1d2cf;
+  --warn:#8a3a04; --warn-bg:#f1dfc4;
+  --ok:#055c35; --wk:#5a2cbd;
+}
+html[data-theme=darkgrey]{
+  --bg:#2b2d31; --card:#36393f; --text:#eef0f3; --muted:#b6bcc7; --line:#4b4f58;
+  --accent:#8fa6ff; --accent-ink:#10152b; --accent-soft:#3b4367;
+  --danger:#ff857c; --danger-bg:#4b302f;
+  --warn:#f7b15e; --warn-bg:#473823;
+  --ok:#5bd699; --shadow:none; --wk:#c6abff;
+}
+html[data-theme=nearblack]{
+  --bg:#111317; --card:#1a1d23; --text:#e8eaed; --muted:#9aa3b2; --line:#2a2f38;
+  --accent:#7c97ff; --accent-ink:#0b1020; --accent-soft:#1d2540;
+  --danger:#ff6b60; --danger-bg:#2e1614;
+  --warn:#f5a54a; --warn-bg:#2b2010;
+  --ok:#47cd89; --shadow:none; --wk:#a98bff;
+}
+html[data-theme=black]{
+  --bg:#000000; --card:#0c0c0f; --text:#e6e6e9; --muted:#94959d; --line:#27272d;
+  --accent:#7c97ff; --accent-ink:#05081a; --accent-soft:#161c36;
+  --danger:#ff6b60; --danger-bg:#230f0e;
+  --warn:#f5a54a; --warn-bg:#201809;
+  --ok:#47cd89; --shadow:none; --wk:#b59cff;
+}
+html[data-theme=purple]{                          /* weekends in sky blue: purple would disappear here */
+  --bg:#191229; --card:#251b3c; --text:#f1ecff; --muted:#b2a7cf; --line:#3d305f;
+  --accent:#b995ff; --accent-ink:#1a0f33; --accent-soft:#37285f;
+  --danger:#ff7a88; --danger-bg:#3f1b2e;
+  --warn:#f7b267; --warn-bg:#3b2b20;
+  --ok:#5ed9a8; --shadow:none; --wk:#52d3ea;
+}
+html[data-theme=pink]{
+  --bg:#fbedf2; --card:#fffafc; --text:#2e1a24; --muted:#7c5d6b; --line:#efd3de;
+  --accent:#bf2f68; --accent-ink:#ffffff; --accent-soft:#fbdfe9;
+  --danger:#c41d13; --danger-bg:#fde5e3;
+  --warn:#a5460a; --warn-bg:#fdedda;
+  --ok:#067647; --shadow:0 1px 2px rgba(122,30,68,.07),0 1px 3px rgba(122,30,68,.09); --wk:#7a4fd6;
 }
 *{box-sizing:border-box}
-html{color-scheme:light dark}
+html{color-scheme:light}
+html[data-tone=dark]{color-scheme:dark}
+input,select,textarea{accent-color:var(--accent)}
 body{margin:0;background:var(--bg);color:var(--text);
   font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif}
 .wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
@@ -116,7 +152,7 @@ section{margin-bottom:24px}
 .pill{border-radius:999px;padding:1px 10px;font-weight:600;font-size:12.5px;background:var(--accent-soft);color:var(--accent)}
 .pill.overdue{background:var(--danger);color:#fff}
 .pill.soon{background:var(--warn);color:#fff}
-@media (prefers-color-scheme:dark){ .pill.soon{color:#1a1205} .pill.overdue{color:#1a0705} }
+html[data-tone=dark] .pill.soon{color:#1a1205} html[data-tone=dark] .pill.overdue{color:#1a0705}
 .actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .actions button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:4px 11px;font-size:13px}
 .actions button:hover{border-color:var(--muted)}
@@ -167,7 +203,18 @@ dialog::backdrop{background:rgba(10,12,16,.5)}
 dialog form{padding:20px;display:grid;gap:14px}
 dialog h2{margin:0;font-size:19px}
 dialog h3{margin:8px 0 0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);padding-top:12px;border-top:1px solid var(--line)}
-dialog h3:first-of-type{border-top:0;padding-top:0;margin-top:0}
+.dlg-head{position:sticky;top:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:12px 20px;background:var(--card);border-bottom:1px solid var(--line)}
+.dlg-head .icon-btn{font-size:16px}
+.themes{display:flex;flex-wrap:wrap;gap:6px}
+.theme-opt{display:flex;align-items:center;gap:7px;background:transparent;border:1px solid var(--line);border-radius:999px;padding:4px 12px 4px 5px;font-size:13.5px}
+html[dir=rtl] .theme-opt{padding:4px 5px 4px 12px}
+.theme-opt i{width:20px;height:20px;border-radius:50%;border:1px solid rgba(128,128,128,.6)}
+.theme-opt[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent);font-weight:600}
+.opt{display:grid;gap:1px}
+.opt .hint{padding-inline-start:22px}
+.whatsnew summary{cursor:pointer;font-size:14px;font-weight:600}
+.whatsnew ul{margin:6px 0 0;padding-inline-start:20px;font-size:14px;color:var(--muted)}
 .field{display:grid;gap:5px}
 .field>span,.field>label{font-size:13px;color:var(--muted)}
 .checks{display:grid;gap:6px}
@@ -189,7 +236,7 @@ dialog h3:first-of-type{border-top:0;padding-top:0;margin-top:0}
   padding:10px 16px;border-radius:12px;display:none;gap:14px;align-items:center;z-index:60;box-shadow:0 8px 30px rgba(0,0,0,.3);max-width:92vw}
 #toast.show{display:flex}
 #toast button{background:none;border:0;color:var(--accent);font-weight:700;padding:0}
-@media (prefers-color-scheme:light){ #toast button{color:#8fb0ff} }
+html[data-tone=light] #toast button{color:#8fb0ff}
 .flash{animation:flash 1s ease 2}
 @keyframes flash{50%{box-shadow:0 0 0 4px var(--danger)}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none}}
@@ -305,7 +352,7 @@ html[dir=rtl] .cal-cell.weekend{box-shadow:inset -4px 0 0 var(--wk)}
 .tkl.r2 .tk{font-size:9px;line-height:12px}
 .tk.over{background:var(--danger)}
 .tk.lbl{text-align:center}
-@media (prefers-color-scheme:dark){ .tk{color:#1a1205} .tk.over{color:#1a0705} }
+html[data-tone=dark] .tk{color:#1a1205} html[data-tone=dark] .tk.over{color:#1a0705}
 .cal-detail{padding:14px;display:grid;gap:12px}
 .cd-title{margin:0;font-size:17px}
 .cd-sub{color:var(--muted);font-size:13px}
@@ -413,7 +460,7 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
   <div id="panelTasks">
     <form id="addForm" class="card" autocomplete="off">
       <input type="text" id="title" dir="auto" maxlength="200" required
-             placeholder="What needs to be done?  e.g. Send the book to Ahmed" aria-label="Task">
+             placeholder="What needs to be done?  e.g. Send the weekly report" aria-label="Task">
       <input type="text" id="notes" dir="auto" maxlength="500" placeholder="Details (optional)" aria-label="Details">
       <div id="addTags"></div>
       <div class="deadline-row">
@@ -511,7 +558,7 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
   <form method="dialog" id="updForm">
     <h2>Update task</h2>
     <p class="hint" id="uTask" dir="auto"></p>
-    <label class="field"><span>Note — what happened?</span><textarea id="uNote" dir="auto" maxlength="1000" placeholder="e.g. Boss said to postpone this until a day later"></textarea></label>
+    <label class="field"><span>Note — what happened?</span><textarea id="uNote" dir="auto" maxlength="1000" placeholder="e.g. Postpone to a later date."></textarea></label>
     <div class="field"><span>Deadline</span>
       <div class="btn-row">
         <button type="button" class="chip" data-add="1">+1 day</button>
@@ -571,11 +618,21 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
 
 <!-- Settings (every change is saved immediately) -->
 <dialog id="settingsDlg">
+  <div class="dlg-head"><h2>Settings</h2><button type="button" class="icon-btn" id="sClose" title="Close" aria-label="Close">✕</button></div>
   <form method="dialog" id="settingsForm">
-    <h2>Settings</h2>
 
     <div class="field"><label for="sLang">Language · اللغة</label>
       <select id="sLang"><option value="en">English</option><option value="ar">العربية</option></select></div>
+    <div class="field"><span>Theme</span><div class="themes" id="themes" role="group" aria-label="Theme"></div></div>
+
+    <h3>Window</h3>
+    <div class="checks">
+      <label><input type="checkbox" id="sLogin"> Start with Windows</label>
+      <div class="opt"><label><input type="checkbox" id="sTray"> Keep running in the tray when closed</label>
+        <p class="hint">Minimizing the window sends it there too.</p></div>
+      <label><input type="checkbox" id="sMin"> Start minimized</label>
+      <label><input type="checkbox" id="sFit"> Scale to fit the window (uses the whole of a wide screen)</label>
+    </div>
 
     <h3 class="big">Do not disturb</h3>
     <p class="hint dnd-status" id="dndStatus" role="status"></p>
@@ -629,6 +686,14 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
       <select id="sSoundMode">
         <option value="chime">Chime (long, about 3 seconds)</option>
         <option value="beep">Short beep</option>
+        <option value="bell">Bell</option>
+        <option value="glass">Glass</option>
+        <option value="doorbell">Doorbell</option>
+        <option value="chord">Chord</option>
+        <option value="cloud">Cloud</option>
+        <option value="koto">Koto</option>
+        <option value="sonar">Sonar</option>
+        <option value="polite">Polite</option>
         <option value="custom">My own audio file (MP3)</option>
         <option value="off">No sound</option>
       </select></div>
@@ -640,13 +705,6 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
       <input type="file" id="soundFile" accept="audio/mpeg,audio/*,.mp3" hidden>
     </div>
     <label class="vol">Volume <input type="range" id="sVolume" min="5" max="100" step="5" aria-label="Volume"><span id="volVal"></span></label>
-
-    <h3>Window</h3>
-    <div class="checks">
-      <label><input type="checkbox" id="sFit"> Scale to fit the window (uses the whole of a wide screen)</label>
-      <label><input type="checkbox" id="sLogin"> Start automatically when I sign in to Windows (hidden in the tray)</label>
-      <label><input type="checkbox" id="sTray"> Closing or minimizing the window keeps the app running in the tray</label>
-    </div>
 
     <h3>Desktop notifications</h3>
     <p class="hint">Reminders appear as normal Windows notifications, even while the window is hidden in the tray.</p>
@@ -669,6 +727,8 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
     <h3>Updates</h3>
     <p class="hint" id="updateStatus" role="status"></p>
     <div class="btn-row"><button type="button" class="ghost" id="btnUpdate">Check for updates</button></div>
+    <details class="whatsnew" id="nextNotes" hidden><summary></summary><ul dir="auto"></ul></details>
+    <details class="whatsnew" id="ownNotes" hidden><summary>What’s new in this version</summary><ul dir="auto"></ul></details>
 
     <div class="dlg-foot"><button type="submit" class="primary">Done</button></div>
   </form>
@@ -677,6 +737,7 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
 <div id="toast" popover="manual" role="status" aria-live="polite"><span id="toastMsg"></span><button id="toastUndo" hidden>Undo</button></div>
 
 <script src="bridge.js"></script>
+<script src="whats-new.js"></script>
 <script>
 (async () => {
 'use strict';
@@ -684,9 +745,16 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
 /* ───────────────────────── constants & helpers ───────────────────────── */
 const KEY = 'taskReminder.v1', KEY_BAK = KEY + '.bak';
 const SEC = 1000, MIN = 60000, HOUR = 3600000, DAY = 86400000;
-const PRESET_BEFORE = [[259200, '3 days before'], [86400, '1 day before'], [3600, '1 hour before'], [0, 'At the deadline']];
-const DEFAULTS = { defaultTime: '17:00:00', offsets: [86400, 0], customOffsets: [], repeatSec: 14400, soundMode: 'chime', soundVolume: 0.8, soundName: '', lang: 'en',
-  closeToTray: true, openAtLogin: false, scaleToFit: false, calView: 'month', customSound: null, dnd: null };
+const PRESET_BEFORE = [[259200, '3 days before'], [172800, '2 days before'], [86400, '1 day before'], [21600, '6 hours before'],
+  [10800, '3 hours before'], [7200, '2 hours before'], [3600, '1 hour before'], [0, 'At the deadline']];
+const SOUNDS = ['bell', 'glass', 'doorbell', 'chord', 'cloud', 'koto', 'sonar', 'polite'];   // files in sounds/
+// id, name, swatch colours in the picker
+const THEMES = [['system', 'Match Windows', '#f4f5f7', '#111317'], ['white', 'White', '#ffffff', '#2f5bea'], ['grey', 'Grey', '#c9cdd3', '#2448c4'],
+  ['darkgrey', 'Dark grey', '#36393f', '#8fa6ff'], ['nearblack', 'Near black', '#1a1d23', '#7c97ff'], ['black', 'Black', '#000000', '#7c97ff'],
+  ['purple', 'Purple', '#251b3c', '#b995ff'], ['pink', 'Soft pink', '#fbdfe9', '#bf2f68']];
+const DARK_THEMES = ['darkgrey', 'nearblack', 'black', 'purple'];
+const DEFAULTS = { rev: 2, theme: 'system', defaultTime: '09:00:00', offsets: [86400, 7200, 0], customOffsets: [], repeatSec: 14400, soundMode: 'chime', soundVolume: 0.8, soundName: '', lang: 'en',
+  closeToTray: true, openAtLogin: false, startMinimized: false, scaleToFit: false, calView: 'month', customSound: null, dnd: null };
 const isHM = s => typeof s === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
 const cleanRanges = a => (Array.isArray(a) ? a : []).filter(r => r && isHM(r.from) && isHM(r.to) && r.from !== r.to).map(r => ({ from: r.from, to: r.to })).slice(0, 12);
 function cleanDnd(d) {
@@ -766,7 +834,7 @@ const AR = {
   '＋ Update': '＋ تحديث',
   'Update task': 'تحديث المهمة',
   'Note — what happened?': 'ملاحظة — ماذا حدث؟',
-  'e.g. Boss said to postpone this until a day later': 'مثال: طلب المدير تأجيلها يومًا واحدًا',
+  'e.g. Postpone to a later date.': 'مثال: التأجيل إلى موعد لاحق.',
   '+1 day': '+ يوم',
   '+3 days': '+ 3 أيام',
   '+1 week': '+ أسبوع',
@@ -809,14 +877,18 @@ const AR = {
   'Reminder sound': 'صوت التذكير', 'Sound': 'الصوت', 'Chime (long, about 3 seconds)': 'رنين (طويل، نحو 3 ثوانٍ)', 'Short beep': 'صفير قصير',
   'My own audio file (MP3)': 'ملف صوتي خاص بي (MP3)', 'No sound': 'بدون صوت', 'Choose MP3…': 'اختيار ملف MP3…', 'Remove': 'إزالة', '▶ Test': '▶ تجربة', 'Volume': 'مستوى الصوت',
   'Desktop app': 'تطبيق سطح المكتب',
-  'Start automatically when I sign in to Windows (hidden in the tray)': 'التشغيل تلقائيًا عند تسجيل الدخول إلى ويندوز (مخفيًا في الأيقونات)',
-  'Closing or minimizing the window keeps the app running in the tray': 'إغلاق النافذة أو تصغيرها يُبقي التطبيق يعمل في منطقة الأيقونات',
+  'Start with Windows': 'التشغيل مع ويندوز', 'Keep running in the tray when closed': 'البقاء في منطقة الأيقونات عند الإغلاق',
+  'Minimizing the window sends it there too.': 'تصغير النافذة ينقلها إلى هناك أيضًا.', 'Start minimized': 'البدء مصغّرًا',
+  'Theme': 'المظهر', 'Match Windows': 'حسب ويندوز', 'White': 'أبيض', 'Grey': 'رمادي', 'Dark grey': 'رمادي داكن', 'Near black': 'شبه أسود', 'Black': 'أسود', 'Soft pink': 'وردي فاتح',
+  'Bell': 'جرس', 'Glass': 'زجاج', 'Doorbell': 'جرس الباب', 'Chord': 'نغمة وترية', 'Cloud': 'سحابة', 'Koto': 'كوتو', 'Sonar': 'سونار', 'Polite': 'نغمة هادئة',
+  'Close': 'إغلاق', 'What’s new in this version': 'الجديد في هذا الإصدار',
+  '2 days before': 'قبل يومين', '6 hours before': 'قبل 6 ساعات', '3 hours before': 'قبل 3 ساعات', '2 hours before': 'قبل ساعتين',
   'Desktop notifications': 'إشعارات سطح المكتب', 'Turn on notifications': 'تفعيل الإشعارات', 'Backup': 'النسخ الاحتياطي',
   'Tasks are saved on this PC automatically and don’t need internet. A backup file adds a second safety net in case the browser’s data is ever cleared.': 'تُحفظ المهام على هذا الجهاز تلقائيًا ولا تحتاج إلى إنترنت. يضيف ملف النسخ الاحتياطي شبكة أمان ثانية في حال مُسحت بيانات المتصفح.',
   'Auto-save to a file…': 'حفظ تلقائي في ملف…', 'Export now': 'تصدير الآن', 'Import…': 'استيراد…', 'Done': 'تم', 'Undo': 'تراجع',
   'Language · اللغة': 'اللغة · Language',
   // placeholders & labels
-  'What needs to be done? e.g. Send the book to Ahmed': 'ما المطلوب؟ مثال: إرسال الكتاب إلى أحمد',
+  'What needs to be done? e.g. Send the weekly report': 'ما المطلوب؟ مثال: إرسال التقرير الأسبوعي',
   'Details (optional)': 'التفاصيل (اختياري)', 'Date (DD/MM/YYYY)': 'التاريخ (يوم/شهر/سنة)', 'Deadline date': 'تاريخ الموعد النهائي', 'Pick a date': 'اختيار تاريخ',
   'Deadline time (optional)': 'وقت الموعد النهائي (اختياري)', 'Deadline time': 'وقت الموعد النهائي', 'Title (optional)': 'العنوان (اختياري)', 'Note title': 'عنوان الملاحظة',
   'Write a note… (Ctrl+Enter to add)': 'اكتب ملاحظة… (للإضافة: Ctrl+Enter)', 'Date or duration': 'التاريخ أو المدة', 'Date (if it exists)': 'التاريخ (إن وُجد)',
@@ -889,6 +961,7 @@ const AR = {
 };
 const AR_PAT = [
   [/^Version (\S+)$/, v => `الإصدار ${v}`],
+  [/^What’s new in (\S+)$/, v => `الجديد في ${v}`],
   [/^You have the latest version \((\S+)\)\.$/, v => `لديك أحدث إصدار (${v}).`],
   [/^Version (\S+) is available\. Updating is optional\.$/, v => `الإصدار ${v} متاح. التحديث اختياري.`],
   [/^Downloading version (\S+)…$/, v => `جارٍ تنزيل الإصدار ${v}…`],
@@ -1189,6 +1262,7 @@ function canonicalizeTags(items, dict) {        // dict: lowercase → display s
 function tagColor(name) { let x = 0; for (const ch of tagKey(name)) x = (x * 31 + ch.codePointAt(0)) >>> 0; return `hsl(${x % 360} 52% 46%)`; }   // same tag, same colour, always
 const tagStyle = name => `--tc:${tagColor(name)}`;
 
+let upgraded = false;                 // set when older settings were given 2.1's new defaults
 function parseState(raw) {
   try {
     const s = JSON.parse(raw);
@@ -1205,10 +1279,20 @@ function parseState(raw) {
     }
     s.v = 2;
     const S = s.settings = Object.assign({}, DEFAULTS, old);
-    S.offsets = cleanOffsets(S.offsets); S.customOffsets = cleanOffsets(S.customOffsets);
+    S.offsets = cleanOffsets(S.offsets);
+    S.customOffsets = cleanOffsets(S.customOffsets).filter(x => !PRESET_BEFORE.some(p => p[0] === x));
     S.repeatSec = Math.max(0, Math.round(Number(S.repeatSec) || 0));
     S.defaultTime = normTime(S.defaultTime) || DEFAULTS.defaultTime;
-    if (!['chime', 'beep', 'custom', 'off'].includes(S.soundMode)) S.soundMode = 'chime';
+    // 2.1 changed two defaults. Whoever never changed them gets the new ones; anything chosen on purpose stays.
+    let added = [];
+    if (!(Number(old.rev) >= 2)) {
+      if (S.defaultTime === '17:00:00') S.defaultTime = DEFAULTS.defaultTime;
+      if (S.offsets.join() === '86400,0') { S.offsets = [...DEFAULTS.offsets]; added = [7200]; }
+    }
+    S.rev = DEFAULTS.rev;
+    if (!['chime', 'beep', 'custom', 'off', ...SOUNDS].includes(S.soundMode)) S.soundMode = 'chime';
+    S.theme = THEMES.some(t => t[0] === S.theme) ? S.theme : 'system';
+    S.startMinimized = !!S.startMinimized;
     S.soundVolume = Math.min(1, Math.max(0.05, Number(S.soundVolume) || 0.8)); S.soundName = String(S.soundName || '');
     S.lang = S.lang === 'ar' ? 'ar' : 'en';
     S.closeToTray = S.closeToTray !== false; S.openAtLogin = !!S.openAtLogin; S.scaleToFit = !!S.scaleToFit;
@@ -1222,6 +1306,8 @@ function parseState(raw) {
       o.color = cleanColor(o.color);
       o.updates = (Array.isArray(o.updates) ? o.updates : []).filter(u => u && Number.isFinite(u.at)).map(u => ({
         id: String(u.id || uid()), at: u.at, note: String(u.note || '').slice(0, 1000), moved: !!u.moved, from: Number(u.from) || null, to: Number(u.to) || null }));
+      for (const off of added) if (!o.done && o.due && o.due - off * SEC <= Date.now() && !o.notified[off]) {   // nothing about the past
+        o.ack = [...o.ack, off]; o.notified = { ...o.notified, [off]: Date.now() }; upgraded = true; }
       return o;
     });
     s.notes = (Array.isArray(s.notes) ? s.notes : []).filter(n => n && n.id && typeof n.body === 'string').map(n => {
@@ -1373,22 +1459,30 @@ function addHours(key) {
   dndChanged();
 }
 
-function tick() {
-  const now = Date.now(), hits = new Map(); let changed = false;
-  const manual = state.settings.dnd.manual;
-  if (manual.on && manual.until && now >= manual.until) { state.settings.dnd.manual = { on: false, until: 0 }; changed = true; }
+// Marks and collects every reminder that has come due by `at`.
+function collect(at, now, hits) {
+  let changed = false;
   const rep = state.settings.repeatSec;
   for (const t of state.tasks) {
     if (t.done || !t.due) continue;
     if (t.snoozeUntil) {
-      if (now >= t.snoozeUntil) { t.snoozeUntil = 0; t.lastNag = now; hits.set(t.id, t); changed = true; }
+      if (at >= t.snoozeUntil) { t.snoozeUntil = 0; t.lastNag = now; hits.set(t.id, t); changed = true; }
       else continue;
     }
     for (const off of state.settings.offsets) {
-      if (now >= t.due - off * SEC && !t.notified[off]) { t.notified[off] = now; if (off < 0) t.lastNag = now; hits.set(t.id, t); changed = true; }
+      if (at >= t.due - off * SEC && !t.notified[off]) { t.notified[off] = now; if (off < 0) t.lastNag = now; hits.set(t.id, t); changed = true; }
     }
-    if (rep > 0 && now > t.due && now - (t.lastNag || t.due) >= rep * SEC) { t.lastNag = now; hits.set(t.id, t); changed = true; }
+    if (rep > 0 && at > t.due && at - (t.lastNag || t.due) >= rep * SEC) { t.lastNag = now; hits.set(t.id, t); changed = true; }
   }
+  return changed;
+}
+function tick() {
+  const now = Date.now(), hits = new Map(); let changed = false;
+  const manual = state.settings.dnd.manual;
+  if (manual.on && manual.until && now >= manual.until) { state.settings.dnd.manual = { on: false, until: 0 }; changed = true; }
+  if (collect(now, now, hits)) changed = true;
+  // whatever else is due within the next minute goes into the same notification, so they arrive once, not one by one
+  if (hits.size && collect(now + MIN, now, hits)) changed = true;
   if (dndAt(now).on) {                                      // hold them back: nothing is lost
     for (const id of hits.keys()) if (!state.held.includes(id)) { state.held.push(id); changed = true; }
     hits.clear();
@@ -1435,15 +1529,16 @@ function playChime(vol) {                         // four bell strikes, ~3.5 sec
 }
 function playBeep(vol) { const ac = ctx(), t0 = ac.currentTime + 0.02; [0, 0.22].forEach(dt => tone(ac, 880, t0 + dt, 0.18, vol * 0.3)); }
 function stopCustom() { if (curAudio) { try { curAudio.pause(); } catch (e) {} curAudio = null; } }
-function playCustom(vol) {
-  if (!customSound) return playChime(vol);
+function playFile(url, vol) {
   stopCustom();
-  const a = new Audio(customSound.url); a.volume = vol; curAudio = a;
+  const a = new Audio(url); a.volume = vol; curAudio = a;
   const p = a.play(); if (p && p.catch) p.catch(() => {});
   setTimeout(() => { if (curAudio === a) stopCustom(); }, 30 * SEC);                   // only the first 30 seconds ever play
 }
+function playCustom(vol) { if (!customSound) return playChime(vol); playFile(customSound.url, vol); }
 function playReminderSound() {
-  const S = state.settings; if (S.soundMode === 'off') return;
+  const S = state.settings; stopCustom(); if (S.soundMode === 'off') return;
+  if (SOUNDS.includes(S.soundMode)) return playFile(`sounds/${S.soundMode}.mp3`, S.soundVolume);
   try { ({ chime: playChime, beep: playBeep, custom: playCustom }[S.soundMode] || playChime)(S.soundVolume); } catch (e) {}
 }
 function loadCustomSound() {
@@ -1457,7 +1552,11 @@ function desktopNotify(title, body) {
 function announce(tasks, now) {
   playReminderSound();
   if (tasks.length === 1) desktopNotify('⏰ ' + tasks[0].title, relText(tasks[0], now), tasks[0].id);
-  else desktopNotify(`⏰ ${tasks.length} tasks need attention`, tasks.slice(0, 3).map(t => '• ' + t.title).join('\n'), 'multi');
+  else {
+    const names = (tasks.length > 3 ? tasks.slice(0, 2) : tasks).map(t => '• ' + t.title);
+    if (tasks.length > 3) names.push(tr(`+${tasks.length - 2} more`));
+    desktopNotify(`⏰ ${tasks.length} tasks need attention`, names.join('\n'), 'multi');
+  }
   const el = document.querySelector('.sec-attn'); if (el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
 }
 
@@ -2326,7 +2425,7 @@ function applyImport({ parsed, data, settings }) {
   if (data) Object.assign(state, { tasks: parsed.tasks, notes: parsed.notes, dayColors: parsed.dayColors, holidayEdits: parsed.holidayEdits, held: parsed.held });
   // only what the file really contains: a 1.0 file must not reset the settings that are new in 2.0
   if (settings) for (const key of Object.keys(settings)) if (key in DEFAULTS) state.settings[key] = parsed.settings[key];
-  save(); applyLang(); loadCustomSound(); applyScale(); render(); renderChips();
+  save(); applyLang(); applyTheme(); loadCustomSound(); applyScale(); render(); renderChips();
   if ($('settingsDlg').open) fillSettings();
 }
 $('importFile').addEventListener('change', async e => {
@@ -2406,6 +2505,7 @@ function renderSoundStatus() {
 $('sSoundMode').addEventListener('change', () => {
   state.settings.soundMode = $('sSoundMode').value; save();
   if ($('sSoundMode').value === 'custom' && !customSound) $('soundFile').click();
+  else playReminderSound();                                    // hear what was just chosen
 });
 $('sVolume').addEventListener('input', () => { state.settings.soundVolume = +$('sVolume').value / 100; $('volVal').textContent = $('sVolume').value + '%'; });
 $('sVolume').addEventListener('change', save);
@@ -2445,7 +2545,8 @@ function renderSettingsStatus() {
 function fillSettings() {
   const S = state.settings;
   $('sLang').value = S.lang;
-  $('sFit').checked = S.scaleToFit; $('sLogin').checked = S.openAtLogin; $('sTray').checked = S.closeToTray;
+  $('sFit').checked = S.scaleToFit; $('sLogin').checked = S.openAtLogin; $('sTray').checked = S.closeToTray; $('sMin').checked = S.startMinimized;
+  drawThemes(); renderWhatsNew();
   $('sDefTime').value = S.defaultTime; drawReminderLists();
   $('sRepeatOn').checked = S.repeatSec > 0; $('sRepeatTime').value = fmtHMS(S.repeatSec || 14400); $('sRepeatTime').disabled = !(S.repeatSec > 0);
   $('sSoundMode').value = S.soundMode; renderSoundStatus();
@@ -2454,6 +2555,8 @@ function fillSettings() {
 function openSettings() { $('settingsDlg').showModal(); fillSettings(); }
 $('sLogin').addEventListener('change', () => { state.settings.openAtLogin = $('sLogin').checked; save(); });
 $('sTray').addEventListener('change', () => { state.settings.closeToTray = $('sTray').checked; save(); });
+$('sMin').addEventListener('change', () => { state.settings.startMinimized = $('sMin').checked; save(); });
+$('sClose').addEventListener('click', () => $('settingsDlg').close());
 $('sFit').addEventListener('change', () => { state.settings.scaleToFit = $('sFit').checked; save(); applyScale(); });
 $('btnSettings').addEventListener('click', openSettings);
 $('dndChip').addEventListener('click', openSettings);
@@ -2467,10 +2570,11 @@ $('quietAdd').addEventListener('click', () => addHours('quiet'));
 $('allowAdd').addEventListener('click', () => addHours('allow'));
 $('sLang').addEventListener('change', () => {                 // saved straight away, in the same file as the tasks and notes
   state.settings.lang = $('sLang').value === 'ar' ? 'ar' : 'en'; save();
-  applyLang(); drawReminderLists(); renderSoundStatus(); renderSettingsStatus(); renderChips(); render();
+  applyLang(); drawReminderLists(); drawThemes(); renderWhatsNew(); renderSoundStatus(); renderSettingsStatus(); renderUpdate(); renderChips(); render();
 });
 $('settingsDlg').addEventListener('close', () => { stopCustom(); closePop(); });
 $('btnTestNotif').addEventListener('click', () => {                // check that Windows really shows a pop-up
+  playReminderSound();                                         // the pop-up itself is silent: the sound is the app's
   desktopNotify('Task Reminder', 'This is a test. If you can read this pop-up, reminders will appear the same way.');
   toast('Test notification sent — look near the clock (bottom right of the screen)');
 });
@@ -2489,19 +2593,56 @@ function renderUpdate() {
     'install-failed': ['The update didn’t finish. Your current version and files are unchanged.', 'Try again'],
   }[update.state];
   $('updateStatus').textContent = text; $('btnUpdate').textContent = label; $('btnUpdate').disabled = !!busy;
+  const next = update.state === 'available' || update.state === 'install-failed' ? notesFrom(update.notes) : [];
+  showNotes($('nextNotes'), next);
+  if (next.length) $('nextNotes').firstElementChild.textContent = tr(`What’s new in ${v}`);
 }
+function showNotes(box, lines) {
+  box.hidden = !lines.length;
+  const list = box.querySelector('ul'); list.textContent = '';
+  for (const line of lines) list.append(h('li', {}, line));
+}
+// The text of a release on GitHub has an English and an Arabic list (see scripts/release-notes.mjs).
+function notesFrom(body) {
+  const lines = String(body || '').split('\n').map(l => l.trim());
+  const start = lines.indexOf(isAR() ? '## ما الجديد' : "## What's new"); if (start < 0) return [];
+  const out = [];
+  for (const l of lines.slice(start + 1)) { if (l.startsWith('#')) break; if (l.startsWith('- ')) out.push(l.slice(2, 300)); }
+  return out.slice(0, 20);
+}
+function renderWhatsNew() { showNotes($('ownNotes'), (window.WHATS_NEW || {})[desktop.version]?.[LANG] || []); }
 $('btnUpdate').addEventListener('click', async () => {
   if (update.state === 'available' || update.state === 'install-failed') {
-    update = { state: 'installing', version: update.version }; renderUpdate();
+    const { version, notes } = update;
+    update = { state: 'installing', version }; renderUpdate();
     try { await writing; await desktop.installUpdate(); }          // the app restarts by itself
-    catch (e) { update = { state: 'install-failed', version: update.version }; renderUpdate(); }
+    catch (e) { update = { state: 'install-failed', version, notes }; renderUpdate(); }
     return;
   }
   update = { state: 'checking' }; renderUpdate();
-  try { const r = await desktop.checkUpdate(); update = r.newer ? { state: 'available', version: r.newer } : { state: 'latest' }; }
+  try { const r = await desktop.checkUpdate(); update = r.newer ? { state: 'available', version: r.newer, notes: r.notes } : { state: 'latest' }; }
   catch (e) { update = { state: 'check-failed' }; }
   renderUpdate();
 });
+
+/* ───────────────────────── theme ───────────────────────── */
+const windowsDark = window.matchMedia('(prefers-color-scheme: dark)');
+function applyTheme() {
+  const chosen = state.settings.theme, follow = chosen === 'system';
+  const name = follow ? (windowsDark.matches ? 'nearblack' : 'white') : chosen;
+  const root = document.documentElement, tone = DARK_THEMES.includes(name) ? 'dark' : 'light';
+  root.dataset.theme = name; root.dataset.tone = tone;
+  // the title bar too: light or dark everywhere, and in the theme's own colour on Windows 11
+  const css = getComputedStyle(root), colour = v => follow ? null : css.getPropertyValue(v).trim();
+  desktop.setTheme({ dark: follow ? null : tone === 'dark', caption: colour('--bg'), text: colour('--text') });
+}
+windowsDark.addEventListener('change', () => { if (state.settings.theme === 'system') applyTheme(); });
+function drawThemes() {
+  const box = $('themes'); box.textContent = '';
+  for (const [id, name, a, b] of THEMES) box.append(h('button', { type: 'button', class: 'theme-opt', 'data-id': id, 'aria-pressed': String(state.settings.theme === id),
+    onclick: () => { state.settings.theme = id; save(); applyTheme(); drawThemes(); } },
+    h('i', { style: `background:linear-gradient(135deg,${a} 50%,${b} 50%)` }), h('span', {}, name)));
+}
 
 /* ───────────────────────── scale to fit ───────────────────────── */
 let zoom = 1, fitTimer = null;
@@ -2520,12 +2661,13 @@ document.addEventListener('keydown', e => { if (e.key === 'F5' || ((e.ctrlKey ||
 desktop.on('tick', () => tick());
 desktop.on('settings-changed', changed => { Object.assign(state.settings, changed); settingsSent = ''; saveSettings(); if ($('settingsDlg').open) fillSettings(); });
 
+applyTheme();
 applyLang();
 loadCustomSound();
 applyScale();
 renderChips(); render(); renderBanners();
 // a first start, a file from 1.0, or a restored copy: write both files straight away
-if (!desktop.data || !desktop.settings || recovered) save(); else saveSettings();
+if (!desktop.data || !desktop.settings || recovered || upgraded) save(); else saveSettings();
 tick();                                       // catch up on anything that came due while the app was closed
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 window.addEventListener('focus', tick);

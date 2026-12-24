@@ -65,6 +65,7 @@ await until(`the program to offer ${version}`, async () => {
   await sleep(20000); // GitHub limits how often one address may ask
   return false;
 }, 300000);
+assert((await page.locator('#nextNotes li').count()) > 0, 'the release says nothing about what is new');
 await page.click('#btnUpdate');
 
 await until('the new program to start', () => { const ids = running(); return ids.length === 1 && ids[0] !== first.pid; }, 120000);

@@ -32,6 +32,10 @@ struct Shell {
     attention: AtomicU32,
     quitting: AtomicBool,
     found: Mutex<Option<update::Release>>,
+    /// the first appearance of the window has been dealt with
+    started: AtomicBool,
+    /// it was maximized last time: applied when it first shows, because maximizing earlier would show it
+    maximize_next: AtomicBool,
 }
 
 impl Shell {
@@ -56,7 +60,35 @@ fn show_main(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
         let _ = w.show();
+        maximize_if_due(app);
         let _ = w.set_focus();
+    }
+}
+
+fn maximize_if_due(app: &AppHandle) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    if w.is_minimized().unwrap_or(false) || !w.is_visible().unwrap_or(false) {
+        return;
+    }
+    if app.state::<Shell>().maximize_next.swap(false, Ordering::SeqCst) {
+        let _ = w.maximize();
+    }
+}
+
+/// How the program first appears. "Start minimized" means every start: in the tray, or on the taskbar when
+/// the tray option is off. "--show" is the restart after an update, when the window was just in use.
+fn first_show(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    if shell.started.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    if !shell.flag("startMinimized", false) || std::env::args().any(|a| a == "--show") {
+        show_main(app);
+    } else if !shell.close_to_tray() {
+        if let Some(w) = app.get_webview_window("main") {
+            let _ = w.minimize();
+            let _ = w.show();
+        }
     }
 }
 
@@ -97,12 +129,12 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(380.0, 480.0)
         .center()
         .visible(false) // shown once the screens are drawn
-        .maximized(saved["maximized"].as_bool().unwrap_or(false))
         .zoom_hotkeys_enabled(false)
         .additional_browser_args(BROWSER_ARGS)
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"))
         .build()?;
     let _ = window.set_size(LogicalSize::new(width, height));
+    app.state::<Shell>().maximize_next.store(saved["maximized"].as_bool().unwrap_or(false), Ordering::SeqCst);
 
     let handle = app.clone();
     window.on_window_event(move |event| {
@@ -119,6 +151,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
                     handle.exit(0);
                 }
             }
+            WindowEvent::Focused(true) => maximize_if_due(&handle),
             WindowEvent::Resized(_) => {
                 if let Some(w) = handle.get_webview_window("main") {
                     if w.is_minimized().unwrap_or(false) && shell.close_to_tray() {
@@ -140,8 +173,9 @@ fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let open = MenuItem::with_id(app, "open", t("Open Task Reminder", "فتح مذكّر المهام"), true, None::<&str>)?;
     let login = CheckMenuItem::with_id(app, "login", t("Start with Windows", "التشغيل مع ويندوز"), true, shell.flag("openAtLogin", false), None::<&str>)?;
     let keep = CheckMenuItem::with_id(app, "keep", t("Keep running in the tray when closed", "البقاء في منطقة الأيقونات عند الإغلاق"), true, shell.close_to_tray(), None::<&str>)?;
+    let small = CheckMenuItem::with_id(app, "minimized", t("Start minimized", "البدء مصغّرًا"), true, shell.flag("startMinimized", false), None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", t("Quit", "خروج"), true, None::<&str>)?;
-    Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &login, &keep, &PredefinedMenuItem::separator(app)?, &quit])
+    Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &login, &keep, &small, &PredefinedMenuItem::separator(app)?, &quit])
 }
 
 fn refresh_tray(app: &AppHandle) {
@@ -191,6 +225,7 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "open" => show_main(app),
             "login" => toggle_from_tray(app, "openAtLogin", false),
             "keep" => toggle_from_tray(app, "closeToTray", true),
+            "minimized" => toggle_from_tray(app, "startMinimized", false),
             "quit" => {
                 app.state::<Shell>().quitting.store(true, Ordering::SeqCst);
                 remember_window(app);
@@ -226,9 +261,7 @@ fn boot(app: AppHandle, shell: tauri::State<Shell>) -> Value {
 
 #[tauri::command]
 fn ready(app: AppHandle) {
-    if !std::env::args().any(|a| a == "--hidden") {
-        show_main(&app);
-    }
+    first_show(&app);
 }
 
 #[tauri::command]
@@ -236,8 +269,9 @@ fn save_data(app: AppHandle, shell: tauri::State<Shell>, json: String) -> bool {
     let ok = shell.store.write_data(&json).is_ok();
     if !ok {
         let ar = shell.arabic();
-        notify(app, if ar { "⚠ تعذّر الحفظ في مذكّر المهام" } else { "⚠ Task Reminder could not save" }.into(),
-            shell.store.data_path().display().to_string());
+        // unlike a reminder, this keeps Windows' own sound: the app plays none for it
+        let title = if ar { "⚠ تعذّر الحفظ في مذكّر المهام" } else { "⚠ Task Reminder could not save" };
+        system::toast(title, &shell.store.data_path().display().to_string(), false, move || show_main(&app));
     }
     ok
 }
@@ -247,7 +281,8 @@ fn save_settings(app: AppHandle, shell: tauri::State<Shell>, settings: Value) ->
     if !settings.is_object() {
         return false;
     }
-    let before = (shell.flag("openAtLogin", false), shell.close_to_tray(), shell.arabic());
+    let tray_shows = |s: &Shell| (s.flag("openAtLogin", false), s.close_to_tray(), s.flag("startMinimized", false), s.arabic());
+    let before = tray_shows(&shell);
     let first = {
         let mut file = shell.file.lock().unwrap();
         if !file.is_object() {
@@ -261,7 +296,7 @@ fn save_settings(app: AppHandle, shell: tauri::State<Shell>, settings: Value) ->
         first
     };
     let ok = shell.write_settings();
-    let after = (shell.flag("openAtLogin", false), shell.close_to_tray(), shell.arabic());
+    let after = tray_shows(&shell);
     if first || before.0 != after.0 {
         system::set_autostart(after.0);
     }
@@ -280,7 +315,21 @@ fn set_attention(app: AppHandle, shell: tauri::State<Shell>, n: u32) {
 #[tauri::command]
 fn notify(app: AppHandle, title: String, body: String) {
     let cut = |s: String, n: usize| s.chars().take(n).collect::<String>();
-    system::toast(&cut(title, 200), &cut(body, 400), move || show_main(&app));
+    // silent: the screens play the chosen sound themselves (or none), and Windows must not add its own
+    system::toast(&cut(title, 200), &cut(body, 400), true, move || show_main(&app));
+}
+
+/// Title bar to match the theme. All `None` means: as Windows has it.
+#[tauri::command]
+fn set_theme(app: AppHandle, dark: Option<bool>, caption: Option<String>, text: Option<String>) {
+    let Some(w) = app.get_webview_window("main") else { return };
+    let _ = w.set_theme(dark.map(|d| if d { tauri::Theme::Dark } else { tauri::Theme::Light }));
+    #[cfg(windows)]
+    if let Ok(window) = w.hwnd() {
+        system::caption_colors(window.0 as isize, caption.as_deref(), text.as_deref());
+    }
+    #[cfg(not(windows))]
+    let _ = (caption, text);
 }
 
 #[tauri::command]
@@ -309,8 +358,9 @@ async fn check_update(app: AppHandle) -> Result<Value, String> {
         .map_err(|e| e.to_string())??
         .filter(|r| r.url.starts_with(update::DOWNLOADS));
     let newer = found.as_ref().map(|r| r.version.clone());
+    let notes = found.as_ref().map(|r| r.notes.clone());
     *app.state::<Shell>().found.lock().unwrap() = found;
-    Ok(json!({ "current": current, "newer": newer }))
+    Ok(json!({ "current": current, "newer": newer, "notes": notes }))
 }
 
 /// Replaces the .exe and starts it again. The data and settings files are not touched.
@@ -330,7 +380,7 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
     app.state::<Shell>().quitting.store(true, Ordering::SeqCst);
     remember_window(&app);
     tauri_plugin_single_instance::destroy(&app); // or the new copy would just hand over to this one
-    std::process::Command::new(&exe).spawn().map_err(|e| e.to_string())?;
+    std::process::Command::new(&exe).arg("--show").spawn().map_err(|e| e.to_string())?;
     app.exit(0);
     Ok(())
 }
@@ -344,7 +394,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _folder| show_main(app)))
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
-            boot, ready, save_data, save_settings, set_attention, notify, set_zoom, export_file, check_update, install_update
+            boot, ready, save_data, save_settings, set_attention, notify, set_zoom, set_theme, export_file, check_update, install_update
         ])
         .setup(move |app| {
             let handle = app.handle().clone();
@@ -358,6 +408,8 @@ fn main() {
                 attention: AtomicU32::new(0),
                 quitting: AtomicBool::new(false),
                 found: Mutex::new(None),
+                started: AtomicBool::new(false),
+                maximize_next: AtomicBool::new(false),
             });
             system::register_app();
             system::record_version(&exe_dir, &app.package_info().version.to_string());
@@ -374,11 +426,7 @@ fn main() {
             let late = handle.clone();
             std::thread::spawn(move || {
                 std::thread::sleep(std::time::Duration::from_secs(8));
-                if !std::env::args().any(|a| a == "--hidden") {
-                    if let Some(w) = late.get_webview_window("main") {
-                        let _ = w.show();
-                    }
-                }
+                first_show(&late);
             });
             Ok(())
         })

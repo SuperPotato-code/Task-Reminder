@@ -17,6 +17,8 @@ pub struct Release {
     pub url: String,
     pub sha256: String,
     pub size: u64,
+    /// the text of the release, which says what is new
+    pub notes: String,
 }
 
 fn agent() -> ureq::Agent {
@@ -60,6 +62,7 @@ fn newer(release: &Value, current: &str) -> Result<Option<Release>, String> {
         url: asset["browser_download_url"].as_str().ok_or("no download address")?.to_string(),
         sha256: asset["digest"].as_str().and_then(|d| d.strip_prefix("sha256:")).ok_or("no checksum")?.to_lowercase(),
         size: asset["size"].as_u64().ok_or("no size")?,
+        notes: release["body"].as_str().unwrap_or_default().chars().take(6000).collect(),
     }))
 }
 
@@ -152,7 +155,7 @@ mod tests {
         fs::write(&exe, "old program").unwrap();
         let data = b"new program".to_vec();
         let url = serve(vec![data.clone()]);
-        let good = Release { version: "2.0.1".into(), url, sha256: sha(&data), size: data.len() as u64 };
+        let good = Release { version: "2.0.1".into(), url, sha256: sha(&data), size: data.len() as u64, notes: String::new() };
         download(&good, &new).unwrap();
         swap(&exe, &new).unwrap();
         assert_eq!(fs::read(&exe).unwrap(), data);

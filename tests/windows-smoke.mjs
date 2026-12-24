@@ -8,8 +8,8 @@ import assert from 'node:assert';
 import { chromium } from 'playwright-core';
 
 const version = JSON.parse(fs.readFileSync('package.json')).version;
-const bundle = 'src-tauri/target/release/bundle/nsis';
-const setup = path.resolve(bundle, fs.readdirSync(bundle).find(f => f.endsWith('-setup.exe')));
+const setup = path.resolve('out', `Task-Reminder-Setup-${version}.exe`);
+const offlineSetup = path.resolve('out', `Task-Reminder-Setup-Offline-${version}.exe`);
 const installDir = path.join(process.env.LOCALAPPDATA, 'Task Reminder');
 const RUN = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 const PORT = 9222;
@@ -61,8 +61,13 @@ function diagnose(child, output) {
   for (const dir of [installDir, path.join(process.env.LOCALAPPDATA, 'com.taskreminder.desktop')]) console.log(dir, fs.existsSync(dir) ? fs.readdirSync(dir).join(', ') : '(missing)');
 }
 
-async function start(exe) {
-  const child = spawn(exe, [], { stdio: ['ignore', 'pipe', 'pipe'] });
+// Is the program's window on screen, and if so: minimized or maximized?
+const windowState = pid => ps(`Add-Type -Name W -Namespace T -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsIconic(System.IntPtr h); [DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr h);'
+  $h = (Get-Process -Id ${pid}).MainWindowHandle
+  if ($h -eq 0) { 'none' } elseif ([T.W]::IsIconic($h)) { 'minimized' } elseif ([T.W]::IsZoomed($h)) { 'maximized' } else { 'normal' }`);
+
+async function start(exe, args = []) {
+  const child = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   const output = [];
   for (const stream of [child.stdout, child.stderr]) stream.on('data', d => output.push(String(d)));
   try { await until('the web engine', async () => (await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok, 60000); }
@@ -72,7 +77,7 @@ async function start(exe) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.waitForSelector('#chips button', { timeout: 30000 });
+  await page.waitForSelector('#chips button', { state: 'attached', timeout: 30000 });   // the window may be minimized
   return { child, browser, page, errors };
 }
 async function stop({ child, browser }) {
@@ -81,10 +86,23 @@ async function stop({ child, browser }) {
   await until('the program to close', () => !ps("Get-Process Task-Reminder, msedgewebview2 -ErrorAction SilentlyContinue | Where-Object { $_.Name -eq 'Task-Reminder' }"));
   await sleep(1500);
 }
-async function picture(page, name) {
+async function picture(page, name, quality = 45) {
   fs.mkdirSync('shots', { recursive: true });
-  await page.screenshot({ type: 'jpeg', quality: 45, path: `shots/${name}.jpg` });
+  await page.screenshot({ type: 'jpeg', quality, path: `shots/${name}.jpg` });
 }
+// the whole screen, to see the title bar as well (only a bonus: some test machines cannot do this)
+function screenPicture(name) {
+  try {
+    ps(`Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+      $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+      [System.Drawing.Graphics]::FromImage($img).CopyFromScreen(0, 0, 0, 0, $img.Size)
+      $img.Save('${path.resolve('shots', name + '.jpg')}', [System.Drawing.Imaging.ImageFormat]::Jpeg)`);
+  } catch (e) { console.log('no picture of the whole screen:', e.message.split('\n')[0]); }
+}
+// the pop-ups Windows has kept, as their XML
+const toastXml = () => ps(`[void][Windows.Data.Xml.Dom.XmlDocument,Windows.Data.Xml.Dom.XmlDocument,ContentType=WindowsRuntime]
+  ${TOASTS}; @($h.GetHistory('com.taskreminder.desktop')) | ForEach-Object { $_.Content.GetXml() }`);
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 const size = file => `${(fs.statSync(file).size / 1048576).toFixed(2)} MB`;
 
@@ -117,7 +135,7 @@ for (let i = 0; i < 5; i++) { await sleep(2000); lookAtNetwork(); }
 
 await page.click('#btnSettings');
 await page.check('#sLogin');
-await until('the start-up entry', () => regValue(RUN, 'Task Reminder').includes('--hidden'));
+await until('the start-up entry', () => regValue(RUN, 'Task Reminder').includes('Task-Reminder.exe'));
 await page.uncheck('#sLogin');
 await until('the start-up entry to go', () => !regValue(RUN, 'Task Reminder'));
 step('"start with Windows" adds and removes its entry');
@@ -125,24 +143,64 @@ clearToasts();
 await page.click('#btnTestNotif');
 await sleep(3000);
 console.log('pop-ups Windows has on record (installed):', toasts());
+if (+toasts() > 0) { assert(toastXml().includes('silent="true"'), 'Windows would add its own sound: ' + toastXml()); step('Windows adds no sound of its own'); }
+
+/* ───────── the sounds are inside the program, and every theme draws ───────── */
+const sounds = await page.evaluate(() => Promise.all([...document.querySelectorAll('#sSoundMode option')].map(o => o.value)
+  .filter(v => !['chime', 'beep', 'custom', 'off'].includes(v))
+  .map(v => new Promise(res => { const a = new Audio(`sounds/${v}.mp3`); a.onloadedmetadata = () => res(`${v} ${a.duration.toFixed(1)}s`); a.onerror = () => res(`${v} FAILED`); }))));
+console.log('sounds:', sounds.join(', '));
+assert(sounds.length === 8 && !sounds.some(s => s.includes('FAILED')));
+step('the eight sounds load');
+await page.click('#settingsForm .primary');
+await page.fill('#title', 'Send the weekly report'); await page.click('#chips button:has-text("Tomorrow")'); await page.click('#addForm button[type=submit]');
+await sleep(7500);
+for (const theme of ['white', 'grey', 'darkgrey', 'nearblack', 'black', 'purple', 'pink']) {
+  await page.click('#btnSettings');
+  await page.click(`.theme-opt[data-id="${theme}"]`);
+  await page.click('#sClose');
+  assert.strictEqual(await page.getAttribute('html', 'data-theme'), theme);
+  await sleep(300);
+  await picture(page, `theme-${theme}`, 60);
+}
+await sleep(500); screenPicture('screen-pink');
+await page.click('#btnSettings'); await page.click('.theme-opt[data-id="system"]');
+await page.click('#sClose');
+await page.locator('.row:has-text("Send the weekly report") .tools button').last().click();
+await until('the extra task to go', () => read(dataFile).tasks.length === 1);
+await sleep(500);
+assert.deepStrictEqual(app.errors, []);
+step('themes change and follow back to Windows');
+await page.click('#btnSettings');
 await page.check('#sFit'); await sleep(500); await page.uncheck('#sFit');
 await picture(page, 'settings');
 await page.click('#settingsForm .primary');
 
 /* ───────── a reminder must fire while the window is closed to the tray ───────── */
-const soon = new Date(Date.now() + 12000), two = n => String(n).padStart(2, '0');
-await page.fill('#title', 'Fires while hidden');
-await page.click('#chips button:has-text("Pick date")');
-await page.fill('#dueDate', `${two(soon.getDate())}/${two(soon.getMonth() + 1)}/${soon.getFullYear()}`);
-await page.fill('#dueTime', `${two(soon.getHours())}:${two(soon.getMinutes())}:${two(soon.getSeconds())}`);
-await page.click('#addForm button[type=submit]');
-await until('the new task in the data file', () => read(dataFile).tasks.length === 2);
+const two = n => String(n).padStart(2, '0');
+async function addDue(title, seconds) {
+  const soon = new Date(Date.now() + seconds * 1000);
+  await page.fill('#title', title);
+  await page.click('#chips button:has-text("Pick date")');
+  await page.fill('#dueDate', `${two(soon.getDate())}/${two(soon.getMonth() + 1)}/${soon.getFullYear()}`);
+  await page.fill('#dueTime', `${two(soon.getHours())}:${two(soon.getMinutes())}:${two(soon.getSeconds())}`);
+  await page.click('#addForm button[type=submit]');
+}
+clearToasts();
+await addDue('Fires while hidden', 15);
+await addDue('Due 30 seconds later', 45);
+await until('the new tasks in the data file', () => read(dataFile).tasks.length === 3);
 await picture(page, 'tasks');
 assert.strictEqual(ps(`(Get-Process -Id ${app.child.pid}).CloseMainWindow()`), 'True');
 await sleep(2000);
 assert(alive(app.child), 'closing the window must leave it in the tray');
-await until('the reminder', () => { const t = read(dataFile).tasks.find(x => x.title === 'Fires while hidden'); return t.notified['0']; }, 60000);
+await until('the reminders', () => read(dataFile).tasks.filter(x => x.due).every(t => t.notified['0']), 60000);
 step('stays in the tray when closed and still reminds');
+await sleep(35000);                       // past the second deadline
+console.log('pop-ups for the two tasks:', toasts());
+assert.strictEqual(toasts(), '1', 'two tasks 30 seconds apart must give one pop-up');
+assert(/2 tasks need attention/.test(toastXml()), toastXml());
+step('tasks due together arrive as one pop-up');
 
 const second = spawn(exe, [], { stdio: 'ignore' });
 await until('the second start to hand over', () => !alive(second));
@@ -165,12 +223,54 @@ assert.deepStrictEqual(app.errors, []);
 console.log('.. closing the program');
 await stop(app);
 
+/* ───────── "Start minimized": every start, in the tray or on the taskbar ───────── */
+async function startWith(window, settings, args) {
+  const file = read(settingsFile);
+  Object.assign(file.settings, settings);
+  Object.assign(file.window ||= {}, window);
+  fs.writeFileSync(settingsFile, JSON.stringify(file));
+  const running = await start(exe, args);
+  await sleep(4000);
+  return { ...running, shows: windowState(running.child.pid) };
+}
+let run = await startWith({ maximized: true }, { startMinimized: true, closeToTray: true });
+assert.strictEqual(run.shows, 'none', 'should be in the tray only');
+const again = spawn(exe, [], { stdio: 'ignore' });
+await until('the second start to hand over', () => !alive(again));
+await until('the window to appear', () => windowState(run.child.pid) !== 'none');
+assert.strictEqual(windowState(run.child.pid), 'maximized', 'it was maximized last time');
+await stop(run);
+step('start minimized: in the tray; opening it again shows the window as it was');
+run = await startWith({ maximized: false }, { startMinimized: true, closeToTray: false });
+assert.strictEqual(run.shows, 'minimized', 'should be on the taskbar');
+await stop(run);
+step('start minimized with the tray off: on the taskbar');
+run = await startWith({ maximized: false }, { startMinimized: false, closeToTray: true }, ['--hidden']);
+assert.strictEqual(run.shows, 'normal', 'unticked means a normal start, also from the start-up entry 2.0 made');
+await stop(run);
+step('unticked: starts normally');
+
 /* ───────── installing again and uninstalling leave the two files alone ───────── */
 const before = [fs.readFileSync(dataFile, 'utf8'), fs.readFileSync(settingsFile, 'utf8')];
 const same = () => { assert.strictEqual(fs.readFileSync(dataFile, 'utf8'), before[0]); assert.strictEqual(fs.readFileSync(settingsFile, 'utf8'), before[1]); };
 console.log('.. installing again');
 assert.strictEqual(spawnSync(setup, ['/S']).status, 0);
 same(); step('installing over it keeps both files');
+
+/* ───────── the offline installer, on a PC that already has the Microsoft component ───────── */
+const componentVersion = () => ps(`foreach ($k in 'HKLM:\\SOFTWARE\\WOW6432Node', 'HKCU:\\SOFTWARE') { (Get-ItemProperty "$k\\Microsoft\\EdgeUpdate\\Clients\\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" -ErrorAction SilentlyContinue).pv }`);
+const unpacked = path.join(os.tmpdir(), 'MicrosoftEdgeWebView2RuntimeInstaller.exe'); // only written if the installer is going to run it
+fs.rmSync(unpacked, { force: true });
+const had = componentVersion();
+assert(had, 'this test machine was expected to have WebView2');
+console.log('offline installer', size(offlineSetup), '— WebView2 already here:', had);
+assert(fs.statSync(offlineSetup).size > 50 * 1048576, 'the offline installer does not carry the component');
+assert.strictEqual(spawnSync(offlineSetup, ['/S']).status, 0, 'offline installer failed');
+assert(!fs.existsSync(unpacked), 'it unpacked the component installer although the component is there');
+assert.strictEqual(componentVersion(), had);
+assert(fs.existsSync(exe));
+assert(regValue('HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Task Reminder', 'DisplayVersion').includes(version));
+same(); step('the offline installer goes over the normal one: one app, files kept, component not installed again');
 
 /* ───────── uninstall, then the .exe alone in another folder (no installer, no Start menu entry) ───────── */
 const portable = fs.mkdtempSync(path.join(os.tmpdir(), 'tr portable مجلد-'));
