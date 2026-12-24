@@ -1,10 +1,10 @@
 // Installs the Android app on a simulated phone and uses it for real.
 // Run by .github/workflows/release.yml once the phone is running. It expects, in out/:
-//   test.apk   a test build of this version   ·   newer.apk   a test build calling itself 99.0.0, signed with the same key
+//   Task-Reminder.apk   the file that gets released   ·   test.apk   a test build of this version
+//   newer.apk   a test build calling itself 99.0.0, signed with another key, as a later release is
 // It reaches into the app's screens the way the browser developer tools do (only possible in test builds),
 // and into Android with adb: taps on system dialogs, the list of notifications, restarting the phone.
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
 import http from 'node:http';
 import fs from 'node:fs';
 import assert from 'node:assert';
@@ -298,55 +298,72 @@ await app.fill('#sLang', 'en');
 await app.click('#sClose');
 step('PIN asks again after leaving the app; Arabic');
 
-/* updating, against a stand-in for GitHub on this machine */
-const apk = fs.readFileSync('out/newer.apk');
-let digest = createHash('sha256').update('something else').digest('hex');
+/* a newer version, announced by a stand-in for GitHub on this machine: the app gives the steps and installs nothing */
 const server = http.createServer((req, res) => {
   console.log('update server asked for', req.url);
   if (req.url === '/latest') return res.end(JSON.stringify({ tag_name: 'v99.0.0', body: "## What's new\n- A newer test version\n",
-    assets: [{ name: 'Task-Reminder.apk', browser_download_url: 'http://10.0.2.2:8123/app.apk', digest: 'sha256:' + digest, size: apk.length }] }));
-  if (req.url === '/app.apk') { res.writeHead(200, { 'Content-Length': apk.length }); return res.end(apk); }
+    assets: [{ name: 'Task-Reminder.apk' }] }));
   res.writeHead(404); res.end();
 }).listen(8123);
 const installed = () => (sh(`dumpsys package ${APP}`).match(/versionName=(\S+)/) || [])[1];
 assert.strictEqual(installed(), version);
-const tasksBefore = data().tasks.map(t => t.id).sort();
+assert(!sh(`dumpsys package ${APP}`).includes('REQUEST_INSTALL_PACKAGES'), 'the app does not ask to install anything');
 await leave();
-const askForUpdate = async () => {
-  app = await open('--es updateApi http://10.0.2.2:8123/latest');
-  await app.click('#btnSettings');
-  await app.click('#btnUpdate');
-  await until('the newer version to be offered', async () => (await app.text('#updateStatus')).includes('99.0.0'));
-};
-await askForUpdate();
-await app.click('#btnUpdate');
-await until('being asked to allow installs', async () => (await app.text('#updateStatus')).startsWith('Allow this app'));
-await sleep(2000); picture('07-allow-installs');
-sh(`appops set ${APP} REQUEST_INSTALL_PACKAGES allow`);
-sh('input keyevent KEYCODE_BACK'); await sleep(2000);
-await leave();                                   // some Android versions restart an app whose permissions change
-await askForUpdate();
-await app.click('#btnUpdate');
-await until('a damaged download to be refused', async () => (await app.text('#updateStatus')).startsWith('The update didn'), 120000);
-assert.strictEqual(installed(), version);
-step('an update that doesn’t match its checksum is thrown away');
-
-digest = createHash('sha256').update(apk).digest('hex');
-await leave();
-await askForUpdate();
-await app.click('#btnUpdate');
-const dialog = await tap('Android’s question whether to update', n => /^(UPDATE|INSTALL)$/i.test(n.text), 120000);
-console.log('tapped', dialog.text, 'in', dialog.pkg);
-await until('the new version to be installed', () => installed() === '99.0.0', 180000);
-screens?.close(); screens = null;
-await until('the message that it was updated', () => titles().includes('Task Reminder was updated'), 60000);
-app = await open();
-assert.deepStrictEqual(data().tasks.map(t => t.id).sort(), tasksBefore);
+app = await open('--es updateApi http://10.0.2.2:8123/latest');
 await app.click('#btnSettings');
-assert.strictEqual(await app.text('#updateStatus'), 'Version 99.0.0');
-assert(alarmSet(), 'alarms are still set after updating');
+await app.click('#btnUpdate');
+await until('the newer version to be offered', async () => (await app.text('#updateStatus')).includes('99.0.0'));
+assert.strictEqual(await app.shown('#updateSteps'), true);
+await app.run(`document.getElementById('btnUpdate').scrollIntoView({ block: 'end' })`);
+await sleep(800); picture('07-new-version');
+step('a newer version is announced, with the steps to move to it');
+
+/* step 1: export */
+const tasksBefore = data().tasks.map(t => t.id).sort();
+sh('rm -f /sdcard/Download/task-reminder-everything-*');
+await app.click('#btnExportAll');
+await tap('the Save button', n => n.text.toUpperCase() === 'SAVE', 40000);
+const backup = await until('the backup', () => sh('ls /sdcard/Download/').split('\n').find(f => f.startsWith('task-reminder-everything-')), 30000);
+
+/* step 2: the download page opens in the browser */
+adb('logcat', '-c');
+await app.click('#btnUpdate');
+await until('the browser to be asked for the download page', () => /act=android\.intent\.action\.VIEW dat=https:\/\/github\.com/.test(adb('logcat', '-d')));
+assert.strictEqual(installed(), version);
 server.close();
-step('updates itself after one tap; tasks, settings and alarms are kept');
+
+/* steps 3 to 5: it cannot go over the old app; uninstall, install, import */
+screens?.close(); screens = null;
+assert.throws(() => adb('install', '-r', 'out/newer.apk'), /UPDATE_INCOMPATIBLE/);
+adb('uninstall', APP);
+adb('install', 'out/newer.apk');
+sh(`am start -W -n ${APP}/.MainActivity`);
+await tap('the question about notifications', n => /permission_allow_button$/.test(n.id), 60000);
+app = await connect();
+await until('an empty new app', () => data().tasks.length === 0);
+await app.click('#btnSettings');
+await app.click('#btnImport');
+await tap('the backup', n => n.text === backup, 40000);
+await until('the question before replacing', () => app.shown('#askYes'));
+await app.click('#askYes');
+await until('the tasks to be back', () => data().tasks.length === tasksBefore.length);
+assert.deepStrictEqual(data().tasks.map(t => t.id).sort(), tasksBefore);
+const moved = file('Task-Reminder-settings.json').settings;
+assert.strictEqual(moved.theme, 'black');
+assert(moved.customSound && moved.customSound.name.startsWith('my-sound'), 'your own sound file came along');
+await until('the alarms to be set', alarmSet);
+step('uninstall, install and import brings tasks, settings, own sound and alarms back');
+
+/* the very file that gets released: it installs, starts and gets as far as asking about notifications */
+screens?.close(); screens = null;
+adb('uninstall', APP);
+adb('install', 'out/Task-Reminder.apk');
+sh(`am start -W -n ${APP}/.MainActivity`);
+await tap('the released app to ask about notifications', n => /permission_allow_button$/.test(n.id), 60000);
+assert.strictEqual(installed(), version);
+await sleep(3000); picture('08-released-app');
+assert(sh(`pidof ${APP}`).trim(), 'still running');
+step('the released file installs and starts');
 
 assert.deepStrictEqual(problems, []);
 } catch (e) {

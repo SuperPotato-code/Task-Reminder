@@ -235,6 +235,7 @@ html[dir=rtl] .theme-opt{padding:4px 5px 4px 12px}
 .checks label,label.inline{display:flex;gap:9px;align-items:center;color:var(--text);font-size:15px}
 .dlg-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .hint{color:var(--muted);font-size:13px;margin:0}
+ol.steps{padding-inline-start:20px;display:grid;gap:6px}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .rem-list{display:grid;gap:4px}
 .rem-list label{display:flex;gap:9px;align-items:center;font-size:15px}
@@ -825,6 +826,16 @@ input.ltr,.ltr{direction:ltr;unicode-bidi:isolate}
 
     <h3>Updates</h3>
     <p class="hint" id="updateStatus" role="status"></p>
+    <div class="phone-only" id="updateSteps" hidden>
+      <p class="hint">Android cannot install this one over the app you have. Do it in this order:</p>
+      <ol class="hint steps">
+        <li>Choose Export everything above and keep the file. With more than one profile, do it in each.</li>
+        <li>Press Open the download page and download Task-Reminder.apk.</li>
+        <li>Uninstall Task Reminder. This erases everything inside the app.</li>
+        <li>Open the downloaded file to install the new version.</li>
+        <li>In the new app, choose Import a file. Make your other profiles again first, and import into each.</li>
+      </ol>
+    </div>
     <div class="btn-row"><button type="button" class="ghost" id="btnUpdate">Check for updates</button></div>
     <details class="whatsnew" id="nextNotes" hidden><summary></summary><ul dir="auto"></ul></details>
     <details class="whatsnew" id="ownNotes" hidden><summary>What’s new in this version</summary><ul dir="auto"></ul></details>
@@ -1078,7 +1089,13 @@ const AR = {
   'To move from your PC: on the PC choose Export everything, send that file to your phone, then import it here.': 'للنقل من الكمبيوتر: اختر «تصدير كل شيء» على الكمبيوتر، وأرسل الملف إلى هاتفك، ثم استورده هنا.',
   'Export and import work on the profile you are in.': 'يعمل التصدير والاستيراد على الملف الشخصي الحالي.',
   'Test notification sent — pull down from the top of the screen': 'تم إرسال إشعار تجريبي — اسحب من أعلى الشاشة',
-  'Download and install': 'تنزيل وتثبيت', 'Allow this app to install updates on the screen that opened, then come back and press the button again.': 'اسمح لهذا التطبيق بتثبيت التحديثات من الشاشة التي ظهرت، ثم ارجع واضغط الزر مرة أخرى.',
+  'Open the download page': 'فتح صفحة التنزيل', 'No web browser could be opened': 'تعذّر فتح متصفح ويب',
+  'Android cannot install this one over the app you have. Do it in this order:': 'لا يستطيع أندرويد تثبيت هذا الإصدار فوق التطبيق الموجود لديك. اتبع هذا الترتيب:',
+  'Choose Export everything above and keep the file. With more than one profile, do it in each.': 'اختر «تصدير الكل» أعلاه واحتفظ بالملف. إذا كان لديك أكثر من ملف شخصي، فافعل ذلك في كل منها.',
+  'Press Open the download page and download Task-Reminder.apk.': 'اضغط «فتح صفحة التنزيل» ونزّل Task‑Reminder.apk.',
+  'Uninstall Task Reminder. This erases everything inside the app.': 'ألغِ تثبيت مذكّر المهام. سيُمسح كل ما بداخل التطبيق.',
+  'Open the downloaded file to install the new version.': 'افتح الملف الذي نزّلته لتثبيت الإصدار الجديد.',
+  'In the new app, choose Import a file. Make your other profiles again first, and import into each.': 'في التطبيق الجديد اختر «استيراد ملف». أنشئ ملفاتك الشخصية الأخرى أولًا، ثم استورد في كل منها.',
   'Due now': 'حان موعدها', 'Reminders': 'التذكيرات', 'Open the app to keep getting reminders.': 'افتح التطبيق حتى تستمر التذكيرات بالوصول.',
   // placeholders & labels
   'What needs to be done? e.g. Send the weekly report': 'ما المطلوب؟ مثال: إرسال التقرير الأسبوعي',
@@ -2920,14 +2937,14 @@ function renderUpdate() {
     idle: [`Version ${now}`, 'Check for updates'],
     checking: [`Version ${now}`, 'Checking…', true],
     latest: [`You have the latest version (${now}).`, 'Check for updates'],
-    available: [`Version ${v} is available. Updating is optional.`, PHONE ? 'Download and install' : 'Download and restart'],
-    allow: ['Allow this app to install updates on the screen that opened, then come back and press the button again.', 'Download and install'],
+    available: [`Version ${v} is available. Updating is optional.`, PHONE ? 'Open the download page' : 'Download and restart'],
     installing: [`Downloading version ${v}…`, 'Please wait…', true],
     'check-failed': ['Couldn’t check for updates. Check your internet connection and try again.', 'Check for updates'],
     'install-failed': ['The update didn’t finish. Your current version and files are unchanged.', 'Try again'],
   }[update.state];
   $('updateStatus').textContent = text; $('btnUpdate').textContent = label; $('btnUpdate').disabled = !!busy;
-  const next = ['available', 'install-failed', 'allow'].includes(update.state) ? notesFrom(update.notes) : [];
+  $('updateSteps').hidden = !(PHONE && update.state === 'available');
+  const next = ['available', 'install-failed'].includes(update.state) ? notesFrom(update.notes) : [];
   showNotes($('nextNotes'), next);
   if (next.length) $('nextNotes').firstElementChild.textContent = tr(`What’s new in ${v}`);
 }
@@ -2946,11 +2963,15 @@ function notesFrom(body) {
 }
 function renderWhatsNew() { showNotes($('ownNotes'), (window.WHATS_NEW || {})[desktop.version]?.[LANG] || []); }
 $('btnUpdate').addEventListener('click', async () => {
-  if (['available', 'install-failed', 'allow'].includes(update.state)) {
+  if (PHONE && update.state === 'available') {          // the phone can't install over itself: the steps are on screen
+    try { await desktop.openDownloadPage(); } catch (e) { toast('No web browser could be opened'); }
+    return;
+  }
+  if (['available', 'install-failed'].includes(update.state)) {
     const { version, notes } = update;
     update = { state: 'installing', version }; renderUpdate();
     try { await writing; await desktop.installUpdate(); }          // the app restarts by itself
-    catch (e) { update = { state: e.message === 'allow' ? 'allow' : 'install-failed', version, notes }; renderUpdate(); }
+    catch (e) { update = { state: 'install-failed', version, notes }; renderUpdate(); }
     return;
   }
   update = { state: 'checking' }; renderUpdate();

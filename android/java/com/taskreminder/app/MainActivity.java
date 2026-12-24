@@ -29,7 +29,6 @@ import android.webkit.WebViewClient;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
@@ -50,18 +49,13 @@ public class MainActivity extends Activity {
     private static final int ASK_NOTIFICATIONS = 3;
 
     private static MainActivity current;
-    /** Android's "update this app?" question, waiting until the app is in front: it can't be opened from behind */
-    private static Intent question;
 
     private WebView web;
     private Store store;
     private ValueCallback<Uri[]> picking;
     private int saveRequest;
     private String saveContents;
-    private int installRequest;
-    private volatile Updater.Release found;
-    private boolean inFront;
-    /** true while another screen that the app itself opened is in front (file picker, permission, installer) */
+    /** true while another screen that the app itself opened is in front (file picker, permission) */
     private boolean expectingReturn;
 
     @Override
@@ -161,33 +155,6 @@ public class MainActivity extends Activity {
         js("window.__android && window.__android.emit('" + name + "')");
     }
 
-    static void confirmInstall(Intent confirm) {
-        question = confirm;
-        MainActivity a = current;
-        if (a != null && a.inFront) a.askQuestion();
-    }
-
-    private void askQuestion() {
-        Intent ask = question;
-        question = null;
-        if (ask == null) return;
-        try {
-            expectingReturn = true;
-            startActivity(ask);
-        } catch (ActivityNotFoundException e) {
-            expectingReturn = false;
-            installFailed();
-        }
-    }
-
-    static void installFailed() {
-        MainActivity a = current;
-        if (a != null && a.installRequest != 0) {
-            a.done(a.installRequest, false, "\"not installed\"");
-            a.installRequest = 0;
-        }
-    }
-
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         expectingReturn = false;
@@ -229,14 +196,6 @@ public class MainActivity extends Activity {
         web.onResume();
         web.resumeTimers();
         emit("resumed");
-        inFront = true;
-        askQuestion();
-    }
-
-    @Override
-    protected void onPause() {
-        inFront = false;
-        super.onPause();
     }
 
     @Override
@@ -425,8 +384,6 @@ public class MainActivity extends Activity {
                         // test builds can be pointed at a stand-in server on the test machine
                         String stand = debuggable() ? getIntent().getStringExtra("updateApi") : null;
                         Updater.Release r = Updater.check(stand != null ? stand : Updater.LATEST, current);
-                        if (r != null && stand == null && !r.url.startsWith(Updater.DOWNLOADS)) r = null;
-                        found = r;
                         JSONObject answer = new JSONObject();
                         answer.put("current", current);
                         answer.put("newer", r == null ? JSONObject.NULL : r.version);
@@ -439,38 +396,20 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        /** The browser, at this project's releases. The address is fixed, never one taken from the answer above. */
         @JavascriptInterface
-        public void installUpdate(final int id) {
-            final Updater.Release release = found;
-            if (release == null) {
-                done(id, false, "\"check for updates first\"");
-                return;
-            }
-            // Android wants the person to allow this app to install updates, once
-            if (!getPackageManager().canRequestPackageInstalls()) {
-                done(id, false, "\"allow\"");
-                runOnUiThread(new Runnable() {
-                    @Override
-                    public void run() {
-                        openSystemScreen(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, true);
-                    }
-                });
-                return;
-            }
-            new Thread(new Runnable() {
+        public void openDownloadPage(final int id) {
+            runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
                     try {
-                        File apk = new File(getCacheDir(), "update.apk");
-                        Updater.download(release, apk);
-                        installRequest = id;
-                        Updater.install(MainActivity.this, apk);
-                    } catch (Exception e) {
-                        installRequest = 0;
-                        done(id, false, "\"download failed\"");
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(Updater.PAGE)));
+                        done(id, true, "true");
+                    } catch (ActivityNotFoundException e) {
+                        done(id, false, "\"no browser\"");
                     }
                 }
-            }).start();
+            });
         }
     }
 }

@@ -82,12 +82,20 @@ jobs:
         run: node scripts/release-notes.mjs >/dev/null
       - name: Build the app, and two test copies of it
         run: |
-          android/build.sh out/Task-Reminder-unsigned.apk      # the one that gets released; Publish signs it
-          keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -storepass throwaway -keypass throwaway \
-            -alias taskreminder -keyalg RSA -keysize 2048 -validity 30 -dname CN=test
-          export KEYSTORE="$RUNNER_TEMP/test.p12" KEYSTORE_PASSWORD=throwaway
+          # Android installs nothing that isn't signed. Each build gets a key made on the spot and thrown away, so there is
+          # nothing to set up or keep safe. The price: a newer release can't go over an older one on a phone.
+          new_key() {
+            export KEYSTORE="$RUNNER_TEMP/$1.p12" KEYSTORE_PASSWORD="$(openssl rand -hex 24)"
+            keytool -genkeypair -keystore "$KEYSTORE" -storetype PKCS12 -storepass:env KEYSTORE_PASSWORD \
+              -alias taskreminder -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Task Reminder"
+          }
+          new_key release
+          android/build.sh out/Task-Reminder.apk                       # the one that gets released
+          new_key test
           android/build.sh out/test.apk --debug
+          new_key newer                                                # another key, as between two releases
           android/build.sh out/newer.apk --debug --version 99.0.0
+          rm -f "$RUNNER_TEMP"/*.p12
           ls -l out
       - name: Turn on hardware virtualisation
         run: |
@@ -111,7 +119,7 @@ jobs:
             || { tail -50 "$RUNNER_TEMP/emulator.log"; exit 1; }
       - name: A tool to shrink the test's pictures
         run: command -v convert >/dev/null || sudo apt-get install -y -q imagemagick >/dev/null || (sudo apt-get update -q >/dev/null && sudo apt-get install -y -q imagemagick >/dev/null)
-      - name: Install it, use it, restart the phone, update it
+      - name: Install it, use it, restart the phone, move to a newer version
         run: node tests/android-smoke.mjs
         timeout-minutes: 25
       - name: Pictures the test took
@@ -120,7 +128,7 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: android
-          path: out/Task-Reminder-unsigned.apk
+          path: out/Task-Reminder.apk
 
   publish:
     name: Publish
@@ -141,41 +149,17 @@ jobs:
       - uses: actions/download-artifact@v7
         with:
           name: android
-          path: android-app
-      - name: Sign the Android app with your key
-        env:
-          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
-          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -z "$ANDROID_KEY_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
-            echo "::warning::No Android signing key yet, so this is released for Windows only. To add the Android app later: add the secrets ANDROID_KEY_BASE64 and ANDROID_KEY_PASSWORD, then run this again."
-            exit 0
-          fi
-          echo "$ANDROID_KEY_BASE64" | base64 -di > "$RUNNER_TEMP/key.p12"
-          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/3[4-9]* | sort -V | tail -1)/apksigner"
-          "$APKSIGNER" sign --ks "$RUNNER_TEMP/key.p12" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias taskreminder \
-            --out program/Task-Reminder.apk android-app/Task-Reminder-unsigned.apk
-          rm -f "$RUNNER_TEMP/key.p12"
-          "$APKSIGNER" verify program/Task-Reminder.apk
+          path: program
       - name: The current version
         run: |
           VERSION="$(jq -r .version package.json)"
-          APK=program/Task-Reminder.apk              # only there if the step above had the key
-          [ -f "$APK" ] || export NO_APK=1
-          node scripts/release-notes.mjs > notes.md
           if gh release view "v$VERSION" >/dev/null 2>&1; then
-            # released for Windows before the Android key was there: add the Android app to it now
-            if [ -f "$APK" ] && ! gh release view "v$VERSION" --json assets -q '.assets[].name' | grep -qx Task-Reminder.apk; then
-              gh release upload "v$VERSION" "$APK"
-              gh release edit "v$VERSION" --notes-file notes.md
-              exit 0
-            fi
             echo "::error::v$VERSION is already released. Raise the version in package.json first."
             exit 1
           fi
-          files=("program/Task-Reminder-Setup-$VERSION.exe" "program/Task-Reminder-Setup-Offline-$VERSION.exe" program/Task-Reminder.exe)
-          if [ -f "$APK" ]; then files+=("$APK"); fi
-          gh release create "v$VERSION" "${files[@]}" \
+          node scripts/release-notes.mjs > notes.md
+          gh release create "v$VERSION" "program/Task-Reminder-Setup-$VERSION.exe" \
+            "program/Task-Reminder-Setup-Offline-$VERSION.exe" program/Task-Reminder.exe program/Task-Reminder.apk \
             --target "$GITHUB_SHA" --title "Task Reminder $VERSION" --latest --notes-file notes.md
 
   try-update:

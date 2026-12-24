@@ -11,6 +11,5 @@ public class SystemReceiver extends BroadcastReceiver {
         // whatever came due while the phone was off goes out now, as one notification
         Reminders.deliver(context, System.currentTimeMillis());
         Reminders.schedule(context);
-        if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) Updater.announceInstalled(context);
     }
 }

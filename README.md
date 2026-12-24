@@ -23,6 +23,7 @@ Don't want to install? Download `Task-Reminder.exe` instead, put it in a folder 
 3. Open Task Reminder and allow notifications, or reminders cannot reach you.
 
 On a phone everything is kept inside the app, so **uninstalling it deletes your tasks**: export first.
+Moving to a newer version on a phone needs that uninstall: see [Updates](#updates).
 To bring tasks over from a PC, use **Export everything** on the PC and **Import a file…** on the phone. The two do not sync.
 
 Some phones stop apps in the background to save battery. If reminders arrive late, let Task Reminder run in the
@@ -61,8 +62,15 @@ your own MP3 as the reminder sound, choose it again. Keep the 1.0 folder until y
 ## Updates
 
 **Settings → Check for updates**. Nothing is checked or downloaded until you press it, and you never get a prompt.
-Your data and settings files are not touched.
-On Android, the first update asks you to allow Task Reminder to install apps.
+On Windows, your data and settings files are not touched.
+
+On Android the app only tells you that there is a newer version. Each release is signed with a new key, so Android
+cannot install it over the old one:
+
+1. **Export everything**. With more than one profile, do it in each of them.
+2. Download the new `Task-Reminder.apk` from the [latest release](https://github.com/SuperPotato-code/Task-Reminder/releases/latest).
+3. Uninstall Task Reminder, then install the new file.
+4. **Import a file…**. Make your other profiles again first, and import into each.
 
 To build the Windows program on your own PC: install [Node.js](https://nodejs.org) and [Rust](https://rustup.rs), then `npm ci` and `npm run build`.
 The Android app is built with `android/build.sh`, which needs the Android SDK.

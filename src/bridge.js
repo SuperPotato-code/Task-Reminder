@@ -46,7 +46,7 @@ function phoneShell(native) {
     setTheme: theme => native.setTheme(theme.caption, !!theme.dark),
     exportFile: (name, contents) => later(id => native.exportFile(id, name, contents)),
     checkUpdate: () => later(id => native.checkUpdate(id)),
-    installUpdate: () => later(id => native.installUpdate(id)),
+    openDownloadPage: () => later(id => native.openDownloadPage(id)),
     ready: async () => native.ready(),
     on: (name, handler) => (handlers[name] ||= []).push(handler),
   };
