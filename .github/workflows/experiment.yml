@@ -1,0 +1,21 @@
+name: Icon experiment
+on:
+  push:
+    branches: [icon-experiment]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v7
+        with:
+          name: program
+          path: out
+          run-id: 51847842749
+          github-token: ${{ github.token }}
+      - run: ./experiment.ps1
+        shell: powershell
