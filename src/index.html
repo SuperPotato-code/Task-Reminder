@@ -2990,7 +2990,7 @@ function applyTheme() {
   // the title bar too: light or dark everywhere, and in the theme's own colour on Windows 11
   const own = follow && !PHONE;                  // Windows matches itself; the phone's bars are painted by us
   const css = getComputedStyle(root), colour = v => own ? null : css.getPropertyValue(v).trim();
-  desktop.setTheme({ dark: own ? null : tone === 'dark', caption: colour('--bg'), text: colour('--text') });
+  desktop.setTheme({ name: chosen, dark: own ? null : tone === 'dark', caption: colour('--bg'), text: colour('--text') });
 }
 windowsDark.addEventListener('change', () => { if (state.settings.theme === 'system') applyTheme(); });
 function drawThemes() {

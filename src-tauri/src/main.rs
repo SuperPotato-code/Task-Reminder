@@ -2,6 +2,7 @@
 // It owns the window, the tray icon, the two files next to the .exe, notifications and manual updates.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod icons;
 mod store;
 mod system;
 mod update;
@@ -31,6 +32,8 @@ struct Shell {
     restored: AtomicBool,
     attention: AtomicU32,
     quitting: AtomicBool,
+    /// the theme of the profile in use: the icons take its colours
+    theme: Mutex<String>,
     found: Mutex<Option<update::Release>>,
     /// the first appearance of the window has been dealt with
     started: AtomicBool,
@@ -144,6 +147,7 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
         .on_navigation(|url| url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost"))
         .build()?;
     let _ = window.set_size(LogicalSize::new(width, height));
+    colour_window_icons(app); // before it is ever on screen
     app.state::<Shell>().maximize_next.store(saved["maximized"].as_bool().unwrap_or(false), Ordering::SeqCst);
 
     let handle = app.clone();
@@ -173,6 +177,17 @@ fn create_window(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// The taskbar button and the title bar, in the theme's colours.
+fn colour_window_icons(app: &AppHandle) {
+    #[cfg(windows)]
+    if let Some(Ok(window)) = app.get_webview_window("main").map(|w| w.hwnd()) {
+        let theme = app.state::<Shell>().theme.lock().unwrap().clone();
+        system::window_icons(window.0 as isize, icons::of(&theme).window);
+    }
+    #[cfg(not(windows))]
+    let _ = app;
+}
+
 /* ───────── tray ───────── */
 fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let shell = app.state::<Shell>();
@@ -190,7 +205,8 @@ fn refresh_tray(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let Some(tray) = app.tray_by_id("main") else { return };
     let (n, ar) = (shell.attention.load(Ordering::SeqCst), shell.arabic());
-    let bytes: &[u8] = if n > 0 { include_bytes!("../icons/tray-alert.png") } else { include_bytes!("../icons/tray.png") };
+    let look = icons::of(&shell.theme.lock().unwrap());
+    let bytes = if n > 0 { look.tray_alert } else { look.tray };
     let _ = tray.set_icon(Image::from_bytes(bytes).ok());
     let name = if ar { "مذكّر المهام" } else { "Task Reminder" };
     let tip = match (n, ar) {
@@ -225,8 +241,9 @@ fn toggle_from_tray(app: &AppHandle, name: &str, default: bool) {
 }
 
 fn create_tray(app: &AppHandle) -> tauri::Result<()> {
+    let look = icons::of(&app.state::<Shell>().theme.lock().unwrap());
     TrayIconBuilder::with_id("main")
-        .icon(Image::from_bytes(include_bytes!("../icons/tray.png"))?)
+        .icon(Image::from_bytes(look.tray)?)
         .menu(&tray_menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -327,9 +344,20 @@ fn notify(app: AppHandle, title: String, body: String) {
     system::toast(&cut(title, 200), &cut(body, 400), true, move || show_main(&app));
 }
 
-/// Title bar to match the theme. All `None` means: as Windows has it.
+/// Title bar and icons to match the theme. The colours being `None` means: the title bar as Windows has it.
 #[tauri::command]
-fn set_theme(app: AppHandle, dark: Option<bool>, caption: Option<String>, text: Option<String>) {
+fn set_theme(app: AppHandle, name: String, dark: Option<bool>, caption: Option<String>, text: Option<String>) {
+    let changed = {
+        let shell = app.state::<Shell>();
+        let mut theme = shell.theme.lock().unwrap();
+        let changed = *theme != name;
+        *theme = name;
+        changed
+    };
+    if changed {
+        colour_window_icons(&app);
+        refresh_tray(&app);
+    }
     let Some(w) = app.get_webview_window("main") else { return };
     let _ = w.set_theme(dark.map(|d| if d { tauri::Theme::Dark } else { tauri::Theme::Light }));
     #[cfg(windows)]
@@ -409,7 +437,9 @@ fn main() {
             let otherwise = app.path().config_dir()?.join("Task Reminder");
             let store = Store::open(exe_dir.clone(), otherwise);
             let (settings, restored) = store.read_settings();
+            let theme = settings.as_ref().and_then(|s| s["settings"]["theme"].as_str()).unwrap_or("system").to_string();
             app.manage(Shell {
+                theme: Mutex::new(theme),
                 store,
                 file: Mutex::new(settings.unwrap_or(Value::Null)),
                 restored: AtomicBool::new(restored),

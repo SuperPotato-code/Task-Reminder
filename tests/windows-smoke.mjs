@@ -77,6 +77,45 @@ const windowState = pid => ps(`Add-Type -Name W -Namespace T -MemberDefinition '
   } while ($h -ne [System.IntPtr]::Zero -and $owner -ne ${pid})
   if ($h -eq [System.IntPtr]::Zero) { 'missing' } elseif (-not [T.W]::IsWindowVisible($h)) { 'none' } elseif ([T.W]::IsIconic($h)) { 'minimized' } elseif ([T.W]::IsZoomed($h)) { 'maximized' } else { 'normal' }`);
 
+// The colour of the square in the window's icon, as Windows holds it: 1 = the taskbar's, 0 = the title bar's.
+const iconColour = (pid, which) => ps(`Add-Type -AssemblyName System.Drawing
+  Add-Type -Name I -Namespace T -MemberDefinition '
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindowEx(System.IntPtr parent, System.IntPtr after, string cls, string title);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr h, out uint pid);
+    [DllImport("user32.dll")] public static extern System.IntPtr SendMessage(System.IntPtr h, uint message, System.IntPtr w, System.IntPtr l);'
+  $h = [System.IntPtr]::Zero
+  do {
+    $h = [T.I]::FindWindowEx([System.IntPtr]::Zero, $h, [NullString]::Value, 'Task Reminder')
+    $owner = 0
+    if ($h -ne [System.IntPtr]::Zero) { [void][T.I]::GetWindowThreadProcessId($h, [ref]$owner) }
+  } while ($h -ne [System.IntPtr]::Zero -and $owner -ne ${pid})
+  $icon = [T.I]::SendMessage($h, 0x7F, [System.IntPtr]${which}, [System.IntPtr]::Zero)
+  if ($icon -eq [System.IntPtr]::Zero) { 'none' } else {
+    $b = [System.Drawing.Icon]::FromHandle($icon).ToBitmap()
+    $c = $b.GetPixel([int]($b.Width / 2), [int]($b.Height / 8))
+    '#{0:x2}{1:x2}{2:x2}' -f $c.R, $c.G, $c.B
+  }`);
+const SQUARE = { system: '#2f5bea', white: '#ffffff', grey: '#c9cdd3', darkgrey: '#4a4e57', nearblack: '#1a1d23', black: '#000000',
+  purple: '#7c4fd8', pink: '#f7bfd5', sky: '#9bd2f6', darkblue: '#132f61' };
+async function iconsAre(pid, theme) {
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  let got;
+  await until(`the ${theme} icons`, () => {
+    got = [iconColour(pid, 1), iconColour(pid, 0)];
+    return got.every(c => c !== 'none' && rgb(c).every((v, i) => Math.abs(v - rgb(SQUARE[theme])[i]) <= 3));
+  }, 15000).catch(e => { throw new Error(`${e.message}: taskbar and title bar icons are ${got}`); });
+}
+// just the taskbar, to see the icons as they look there
+function taskbarPicture(name) {
+  try {
+    ps(`Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+      $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+      $img = New-Object System.Drawing.Bitmap $b.Width, 48
+      [System.Drawing.Graphics]::FromImage($img).CopyFromScreen(0, $b.Height - 48, 0, 0, $img.Size)
+      $img.Save('${path.resolve('shots', name + '.jpg')}', [System.Drawing.Imaging.ImageFormat]::Jpeg)`);
+  } catch (e) { console.log('no picture of the taskbar:', e.message.split('\n')[0]); }
+}
+
 async function start(exe, args = []) {
   const child = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   const output = [];
@@ -166,6 +205,11 @@ step('the eight sounds load');
 await page.click('#settingsForm .primary');
 await page.fill('#title', 'Send the weekly report'); await page.click('#chips button:has-text("Tomorrow")'); await page.click('#addForm button[type=submit]');
 await sleep(7500);
+await iconsAre(app.child.pid, 'system');
+// Windows 11 tucks new tray icons away; on this throwaway machine ours is brought out, so that the pictures show it
+ps(`Get-ChildItem 'HKCU:\\Control Panel\\NotifyIconSettings' -ErrorAction SilentlyContinue |
+  Where-Object { (Get-ItemProperty $_.PSPath).ExecutablePath -like '*Task-Reminder.exe' } |
+  ForEach-Object { Set-ItemProperty $_.PSPath IsPromoted 1 -Type DWord }`);
 for (const theme of ['white', 'grey', 'darkgrey', 'nearblack', 'black', 'purple', 'pink', 'sky', 'darkblue']) {
   await page.click('#btnSettings');
   await page.click(`.theme-opt[data-id="${theme}"]`);
@@ -173,14 +217,23 @@ for (const theme of ['white', 'grey', 'darkgrey', 'nearblack', 'black', 'purple'
   assert.strictEqual(await page.getAttribute('html', 'data-theme'), theme);
   await sleep(300);
   await picture(page, `theme-${theme}`, 60);
+  await iconsAre(app.child.pid, theme);
+  await sleep(700); taskbarPicture(`taskbar-${theme}`);
 }
 await sleep(500); screenPicture('screen-darkblue');
+// the icon is right from the start, before anything is chosen again
+await stop(app);
+app = await start(exe);
+({ page } = app);
+await iconsAre(app.child.pid, 'darkblue');
+step('the taskbar and title bar icons take each theme’s colours, also straight after starting');
 await page.click('#btnSettings'); await page.click('.theme-opt[data-id="system"]');
 await page.click('#sClose');
 await page.locator('.row:has-text("Send the weekly report") .tools button').last().click();
 await until('the extra task to go', () => read(dataFile).tasks.length === 1);
 await sleep(500);
 assert.deepStrictEqual(app.errors, []);
+await iconsAre(app.child.pid, 'system');
 step('themes change and follow back to Windows');
 await page.click('#btnSettings');
 await page.check('#sFit'); await sleep(500); await page.uncheck('#sFit');

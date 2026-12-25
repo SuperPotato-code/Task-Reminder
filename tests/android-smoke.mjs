@@ -48,6 +48,19 @@ async function tap(what, test, ms = 30000) {
   return n;
 }
 const words = () => nodes().map(n => n.text).filter(Boolean).join(' | ');
+/* A file in the phone's file screen. Its list slides in and re-orders while it fills, and a tap during that can land
+   on another file, so wait until the file has been in the same place twice running. */
+async function tapFile(what, test) {
+  let before = '';
+  const n = await until(what, async () => {
+    const found = nodes().find(test), at = found ? `${found.x},${found.y}` : '';
+    const still = at !== '' && at === before;
+    before = at;
+    if (at && !still) await sleep(1500);
+    return still && found;
+  }, 90000);
+  sh(`input tap ${n.x} ${n.y}`);
+}
 
 /* ── pictures for the log ── */
 fs.mkdirSync('shots', { recursive: true });
@@ -252,7 +265,7 @@ await app.click('#lists button[aria-label="Delete"]');
 await until('a task to be deleted', () => data().tasks.length === kept - 1);
 await app.click('#btnSettings');
 await app.click('#btnImport');
-await tap('the exported file', n => n.text.startsWith('task-reminder-everything-'), 40000);
+await tapFile('the exported file', n => n.text.startsWith('task-reminder-everything-'));
 await until('the question before replacing', () => app.shown('#askYes'));
 await app.click('#askYes');
 await until('the imported tasks', () => data().tasks.length === kept);
@@ -263,7 +276,7 @@ step(`export and import through the phone’s own file screens (${exported})`);
 adb('push', 'src/sounds/koto.mp3', '/sdcard/Download/my-sound.mp3');
 await app.click('#btnSettings');
 await app.click('#btnPickSound');
-await tap('the sound file', n => n.text.startsWith('my-sound'), 40000);
+await tapFile('the sound file', n => n.text.startsWith('my-sound'));
 await until('the file to be taken', async () => (await app.text('#soundName')).includes('my-sound'));
 await app.fill('#sSoundMode', 'custom');
 const channels = () => sh('dumpsys notification').split('\n').filter(l => l.includes("mId='reminders-"));
@@ -343,8 +356,10 @@ app = await connect();
 await until('an empty new app', () => data().tasks.length === 0);
 await app.click('#btnSettings');
 await app.click('#btnImport');
-await tap('the backup', n => n.text === backup, 40000);
-await until('the question before replacing', () => app.shown('#askYes'));
+await tapFile('the backup', n => n.text === backup);
+let said = '';
+await until('the question before replacing', async () => { said = (await app.text('#toastMsg')) || said; return app.shown('#askYes'); })
+  .catch(e => { throw new Error(`${e.message}; the app had said: "${said}"`); });
 await app.click('#askYes');
 await until('the tasks to be back', () => data().tasks.length === tasksBefore.length);
 assert.deepStrictEqual(data().tasks.map(t => t.id).sort(), tasksBefore);

@@ -7,6 +7,7 @@ pub const APP_ID: &str = "com.taskreminder.desktop";
 mod imp {
     use super::APP_ID;
     use std::path::Path;
+    use std::sync::atomic::{AtomicIsize, Ordering};
     use winreg::{enums::*, RegKey};
 
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -61,6 +62,35 @@ mod imp {
         for (attribute, colour) in [(35, back), (36, text)] {
             let value = colour.and_then(super::colorref).unwrap_or(0xFFFF_FFFF); // Windows' own colour
             unsafe { DwmSetWindowAttribute(window, attribute, &value, 4) };
+        }
+    }
+
+    #[link(name = "user32")]
+    extern "system" {
+        fn CreateIconFromResourceEx(bits: *const u8, size: u32, icon: i32, version: u32, width: i32, height: i32, flags: u32) -> isize;
+        fn SendMessageW(window: isize, message: u32, wparam: usize, lparam: isize) -> isize;
+        fn DestroyIcon(icon: isize) -> i32;
+        fn GetDpiForWindow(window: isize) -> u32;
+        fn GetSystemMetricsForDpi(index: i32, dpi: u32) -> i32;
+    }
+
+    /// Gives the window its icons from an .ico: the big one is the taskbar button and Alt+Tab, the small one the title bar.
+    pub fn window_icons(window: isize, ico: &[u8]) {
+        static OURS: [AtomicIsize; 2] = [AtomicIsize::new(0), AtomicIsize::new(0)]; // made here, so ours to throw away
+        let dpi = unsafe { GetDpiForWindow(window) }.max(96);
+        // which icon (0 small, 1 big), and the system's measure for its size (SM_CXSMICON, SM_CXICON)
+        for (which, measure) in [(0, 49), (1, 11)] {
+            let side = unsafe { GetSystemMetricsForDpi(measure, dpi) };
+            let Some(png) = crate::icons::picture_for(ico, side as u32) else { continue };
+            let icon = unsafe { CreateIconFromResourceEx(png.as_ptr(), png.len() as u32, 1, 0x0003_0000, side, side, 0) };
+            if icon == 0 {
+                continue;
+            }
+            unsafe { SendMessageW(window, 0x0080 /* WM_SETICON */, which, icon) };
+            let old = OURS[which].swap(icon, Ordering::SeqCst);
+            if old != 0 {
+                unsafe { DestroyIcon(old) };
+            }
         }
     }
 
