@@ -3347,6 +3347,7 @@ dependencies = [
  "tauri-plugin-single-instance",
  "tauri-winrt-notification",
  "ureq",
+ "windows 0.61.3",
  "winreg 0.55.0",
 ]
 

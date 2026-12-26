@@ -3,6 +3,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod icons;
+mod shortcuts;
 mod store;
 mod system;
 mod update;
@@ -34,6 +35,8 @@ struct Shell {
     quitting: AtomicBool,
     /// the theme of the profile in use: the icons take its colours
     theme: Mutex<String>,
+    /// where a new theme is sent, for the shortcuts
+    shortcuts: std::sync::mpsc::Sender<String>,
     found: Mutex<Option<update::Release>>,
     /// the first appearance of the window has been dealt with
     started: AtomicBool,
@@ -355,6 +358,8 @@ fn set_theme(app: AppHandle, name: String, dark: Option<bool>, caption: Option<S
         changed
     };
     if changed {
+        let shell = app.state::<Shell>();
+        let _ = shell.shortcuts.send(shell.theme.lock().unwrap().clone());
         colour_window_icons(&app);
         refresh_tray(&app);
     }
@@ -438,7 +443,11 @@ fn main() {
             let store = Store::open(exe_dir.clone(), otherwise);
             let (settings, restored) = store.read_settings();
             let theme = settings.as_ref().and_then(|s| s["settings"]["theme"].as_str()).unwrap_or("system").to_string();
+            // an update or a new install may have made the shortcuts afresh, so they are looked at at every start
+            let shortcuts = shortcuts::start(app.path().app_local_data_dir()?.join("icons"));
+            let _ = shortcuts.send(theme.clone());
             app.manage(Shell {
+                shortcuts,
                 theme: Mutex::new(theme),
                 store,
                 file: Mutex::new(settings.unwrap_or(Value::Null)),

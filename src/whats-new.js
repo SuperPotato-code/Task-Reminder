@@ -7,14 +7,14 @@ window.WHATS_NEW = {
       'To bring your tasks to the phone: on the PC choose Export everything, then import that file on the phone. The two do not sync',
       'New deadline choices: “In 2 days” and “In 4 days”, and “+2 days” and “+4 days” in Update task',
       'The reminder at the deadline now says “Due now”',
-      'On Windows, the icon in the taskbar and by the clock takes the colours of your theme',
+      'On Windows, the app’s icon takes the colours of your theme: in the taskbar, by the clock, and on its pinned, desktop and Start menu shortcuts',
     ],
     ar: [
       'جديد: تطبيق أندرويد. المهام والملاحظات والتقويم والملفات الشخصية والمظاهر نفسها على هاتفك، مع تذكيرات تصل حتى والتطبيق مغلق',
       'لنقل مهامك إلى الهاتف: اختر «تصدير كل شيء» على الكمبيوتر، ثم استورد الملف على الهاتف. لا توجد مزامنة بينهما',
       'خيارا موعد جديدان: «بعد يومين» و«بعد 4 أيام»، وزرّا «+ يومين» و«+ 4 أيام» في «تحديث المهمة»',
       'التذكير عند الموعد النهائي يقول الآن «حان موعدها»',
-      'في ويندوز، تأخذ الأيقونة في شريط المهام وبجانب الساعة ألوان المظهر الذي تختاره',
+      'في ويندوز، تأخذ أيقونة التطبيق ألوان المظهر الذي تختاره: في شريط المهام وبجانب الساعة وعلى اختصاراته المثبتة وعلى سطح المكتب وفي قائمة ابدأ',
     ],
   },
   '2.2.0': {

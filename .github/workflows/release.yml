@@ -59,7 +59,7 @@ jobs:
           key: rust-${{ runner.os }}-${{ hashFiles('src-tauri/Cargo.lock') }}
       - name: Install it, use it, uninstall it
         run: node tests/windows-smoke.mjs
-        timeout-minutes: 10
+        timeout-minutes: 15
       - name: Pictures the test took
         if: always()
         shell: bash

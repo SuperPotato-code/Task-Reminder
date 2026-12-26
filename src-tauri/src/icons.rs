@@ -17,6 +17,15 @@ macro_rules! icons {
     };
 }
 
+/// The names the settings use. Anything else counts as "system".
+const NAMES: [&str; 10] = ["system", "white", "grey", "darkgrey", "nearblack", "black", "purple", "pink", "sky", "darkblue"];
+
+/// `theme` as one of the known names, which is safe to use in a file name.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn name_of(theme: &str) -> &'static str {
+    NAMES.iter().copied().find(|n| *n == theme).unwrap_or(NAMES[0])
+}
+
 /// `theme` as the settings name it. "system" (Match Windows) and anything unknown get the app's own blue icon.
 pub fn of(theme: &str) -> Icons {
     match theme {
@@ -66,9 +75,8 @@ mod tests {
 
     #[test]
     fn every_theme_has_its_own_icon_in_the_sizes_windows_asks_for() {
-        let themes = ["system", "white", "grey", "darkgrey", "nearblack", "black", "purple", "pink", "sky", "darkblue"];
         let mut seen = std::collections::HashSet::new();
-        for theme in themes {
+        for theme in NAMES {
             let icons = of(theme);
             for side in [16, 20, 24, 32, 40, 48, 64] {
                 assert_eq!(width(picture_for(icons.window, side).unwrap()), side, "{theme}");
@@ -78,6 +86,8 @@ mod tests {
             assert!(seen.insert(icons.window), "{theme} looks like another theme");
         }
         assert_eq!(of("something else").window, of("system").window);
+        assert_eq!(name_of("..\\elsewhere"), "system");
+        assert_eq!(name_of("pink"), "pink");
     }
 
     #[test]

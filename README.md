@@ -32,7 +32,7 @@ background in the phone's battery settings.
 ## Profiles
 
 Up to five, from the picture button at the top. Each has its own tasks, notes, calendar marks, picture and theme.
-On Windows the taskbar, title bar and tray icons take the colours of the theme (a pinned or desktop shortcut keeps the blue one).
+On Windows the app's icon takes the colours of the theme: in the taskbar, the title bar and the tray, and on its pinned, desktop and Start menu shortcuts (a shortcut you gave an icon of your own is left alone).
 A profile can have a PIN, which keeps it from being opened in the app. **The PIN does not encrypt anything**: the data file can still be read.
 
 ## Your files (Windows)

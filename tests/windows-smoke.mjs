@@ -116,6 +116,51 @@ function taskbarPicture(name) {
   } catch (e) { console.log('no picture of the taskbar:', e.message.split('\n')[0]); }
 }
 
+// The colour of the square on our taskbar button as it is really drawn, read off the screen. Windows takes that
+// picture from the program's shortcut, not from the window, so asking the window for its icon proves nothing here.
+const taskbarColour = () => ps(`Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
+  Add-Type -Name B -Namespace T -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string cls, string title);'
+  $bar = [System.Windows.Automation.AutomationElement]::FromHandle([T.B]::FindWindow('Shell_TrayWnd', [NullString]::Value))
+  $all = $bar.FindAll([System.Windows.Automation.TreeScope]::Descendants, [System.Windows.Automation.Condition]::TrueCondition)
+  $button = $all | Where-Object { $_.Current.AutomationId -like '*com.taskreminder.desktop*' } | Select-Object -First 1
+  if (-not $button) { 'no button; the taskbar has: ' + (($all | ForEach-Object { $_.Current.AutomationId } | Where-Object { $_ }) -join ', ') } else {
+    $r = $button.Current.BoundingRectangle
+    $img = New-Object System.Drawing.Bitmap 16, 16
+    [System.Drawing.Graphics]::FromImage($img).CopyFromScreen([int]($r.X + $r.Width / 2) - 8, [int]($r.Y + $r.Height / 2) - 8, 0, 0, $img.Size)
+    $count = @{}
+    foreach ($x in 0..15) { foreach ($y in 0..15) { $c = $img.GetPixel($x, $y); $count['#{0:x2}{1:x2}{2:x2}' -f $c.R, $c.G, $c.B]++ } }
+    ($count.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Key
+  }`);
+async function taskbarIs(theme) {
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  let got;
+  await until(`the ${theme} taskbar button`, () => {
+    got = taskbarColour();
+    return got.startsWith('#') && rgb(got).every((v, i) => Math.abs(v - rgb(SQUARE[theme])[i]) <= 8);
+  }, 25000).catch(e => { taskbarPicture('failed'); throw new Error(`${e.message}: it shows ${got}`); });
+}
+
+/* shortcuts */
+const startMenuLink = path.join(process.env.APPDATA, 'Microsoft\\Windows\\Start Menu\\Programs\\Task Reminder.lnk');
+const desktopLink = () => path.join(ps("[Environment]::GetFolderPath('Desktop')"), 'Task Reminder.lnk');
+const linkIcon = file => ps(`(New-Object -ComObject WScript.Shell).CreateShortcut('${file}').IconLocation`);
+const linkAppId = file => ps(`(New-Object -ComObject Shell.Application).Namespace('${path.dirname(file)}').ParseName('${path.basename(file)}').ExtendedProperty('System.AppUserModel.ID')`);
+const makeLink = (file, target, icon) => ps(`$s = (New-Object -ComObject WScript.Shell).CreateShortcut('${file}'); $s.TargetPath = '${target}'; $s.IconLocation = '${icon}'; $s.Save()`);
+async function linksAre(theme, files) {
+  const want = theme === 'system' ? /^,0$/ : new RegExp(`\\\\com\\.taskreminder\\.desktop\\\\icons\\\\${theme}\\.ico,0$`, 'i');
+  for (const file of files) await until(`${path.basename(file)} to have the ${theme} icon`, () => want.test(linkIcon(file)), 15000)
+    .catch(e => { throw new Error(`${e.message}: ${file} has ${linkIcon(file)}`); });
+}
+async function choose(page, ...themes) {
+  await page.click('#btnSettings');
+  for (const theme of themes) { await page.click(`.theme-opt[data-id="${theme}"]`); await sleep(300); }
+  await page.click('#sClose');
+}
+function restartExplorer() {
+  ps(`Stop-Process -Name explorer -Force; Start-Sleep 20
+    if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep 15 }`);
+}
+
 async function start(exe, args = []) {
   const child = spawn(exe, args, { stdio: ['ignore', 'pipe', 'pipe'] });
   const output = [];
@@ -210,6 +255,16 @@ await iconsAre(app.child.pid, 'system');
 ps(`Get-ChildItem 'HKCU:\\Control Panel\\NotifyIconSettings' -ErrorAction SilentlyContinue |
   Where-Object { (Get-ItemProperty $_.PSPath).ExecutablePath -like '*Task-Reminder.exe' } |
   ForEach-Object { Set-ItemProperty $_.PSPath IsPromoted 1 -Type DWord }`);
+const links = [startMenuLink, desktopLink()];
+for (const file of links) assert(fs.existsSync(file), 'the installer made no shortcut ' + file);
+await linksAre('system', links);
+// two shortcuts that must stay as they are: one with an icon the person chose, one that starts something else
+const chosen = path.join(path.dirname(links[1]), 'My own icon.lnk');
+const other = path.join(path.dirname(links[1]), 'Something else.lnk');
+const shellIcon = path.join(process.env.SystemRoot, 'System32', 'shell32.dll') + ',3';
+makeLink(chosen, exe, shellIcon);
+makeLink(other, path.join(process.env.SystemRoot, 'System32', 'notepad.exe'), ',0');
+await taskbarIs('system');
 for (const theme of ['white', 'grey', 'darkgrey', 'nearblack', 'black', 'purple', 'pink', 'sky', 'darkblue']) {
   await page.click('#btnSettings');
   await page.click(`.theme-opt[data-id="${theme}"]`);
@@ -218,14 +273,27 @@ for (const theme of ['white', 'grey', 'darkgrey', 'nearblack', 'black', 'purple'
   await sleep(300);
   await picture(page, `theme-${theme}`, 60);
   await iconsAre(app.child.pid, theme);
-  await sleep(700); taskbarPicture(`taskbar-${theme}`);
+  await linksAre(theme, links);
+  await taskbarIs(theme);
+  taskbarPicture(`taskbar-${theme}`);
 }
 await sleep(500); screenPicture('screen-darkblue');
+assert.strictEqual(linkIcon(chosen).toLowerCase(), shellIcon.toLowerCase(), 'a shortcut with its own icon was changed');
+assert.strictEqual(linkIcon(other), ',0', 'a shortcut to another program was changed');
+for (const file of links) assert.strictEqual(linkAppId(file), 'com.taskreminder.desktop', 'the shortcut lost its identity: ' + file);
+step('the taskbar button follows every theme while the app is open; other shortcuts are left alone');
+await choose(page, 'pink', 'sky', 'purple');          // one right after the other: the last one must win
+await linksAre('purple', links); await taskbarIs('purple');
+await sleep(6000); await taskbarIs('purple');
+await choose(page, 'darkblue');
+await linksAre('darkblue', links); await taskbarIs('darkblue');
+step('trying themes quickly ends on the last one');
 // the icon is right from the start, before anything is chosen again
 await stop(app);
 app = await start(exe);
 ({ page } = app);
 await iconsAre(app.child.pid, 'darkblue');
+await taskbarIs('darkblue');
 step('the taskbar and title bar icons take each theme’s colours, also straight after starting');
 await page.click('#btnSettings'); await page.click('.theme-opt[data-id="system"]');
 await page.click('#sClose');
@@ -234,6 +302,8 @@ await until('the extra task to go', () => read(dataFile).tasks.length === 1);
 await sleep(500);
 assert.deepStrictEqual(app.errors, []);
 await iconsAre(app.child.pid, 'system');
+await linksAre('system', links);
+await taskbarIs('system');
 step('themes change and follow back to Windows');
 await page.click('#btnSettings');
 await page.check('#sFit'); await sleep(500); await page.uncheck('#sFit');
@@ -368,6 +438,41 @@ assert.strictEqual(run.shows, 'normal', 'unticked means a normal start, also fro
 await stop(run);
 step('unticked: starts normally');
 
+/* ───────── pinned to the taskbar ───────── */
+console.log('.. pinning to the taskbar');
+// The only way a program can pin on Windows 11 is a company policy; it is taken away again so that the pin is an ordinary one.
+const layout = path.join(os.tmpdir(), 'tr-pin.xml');
+fs.writeFileSync(layout, `<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
+  <CustomTaskbarLayoutCollection PinListPlacement="Replace"><defaultlayout:TaskbarLayout><taskbar:TaskbarPinList>
+    <taskbar:DesktopApp DesktopApplicationLinkPath="${startMenuLink}"/>
+  </taskbar:TaskbarPinList></defaultlayout:TaskbarLayout></CustomTaskbarLayoutCollection>
+</LayoutModificationTemplate>`);
+const EXPLORER = 'HKCU:\\Software\\Policies\\Microsoft\\Windows\\Explorer';
+ps(`New-Item '${EXPLORER}' -Force | Out-Null
+  New-ItemProperty '${EXPLORER}' -Name StartLayoutFile -Value '${layout}' -PropertyType ExpandString -Force | Out-Null
+  New-ItemProperty '${EXPLORER}' -Name LockedStartLayout -Value 1 -PropertyType DWord -Force | Out-Null`);
+restartExplorer();
+ps(`Remove-ItemProperty '${EXPLORER}' -Name StartLayoutFile, LockedStartLayout`);
+const pinnedLink = path.join(process.env.APPDATA, 'Microsoft\\Internet Explorer\\Quick Launch\\User Pinned\\TaskBar\\Task Reminder.lnk');
+await until('the pin', () => fs.existsSync(pinnedLink));
+await taskbarIs('system');
+app = await start(exe);
+({ page } = app);
+await until('the window', () => page.isVisible('.wrap'));
+const pinned = [...links, pinnedLink];
+for (const theme of ['pink', 'sky', 'white', 'system', 'purple']) {
+  await choose(page, theme);
+  await linksAre(theme, pinned); await taskbarIs(theme);
+  taskbarPicture(`pinned-${theme}`);
+}
+await stop(app);
+await taskbarIs('purple'); taskbarPicture('pinned-closed');
+ps("(New-Object -ComObject Shell.Application).MinimizeAll()"); await sleep(3000); screenPicture('desktop-purple');
+assert.strictEqual(linkIcon(chosen).toLowerCase(), shellIcon.toLowerCase(), 'a shortcut with its own icon was changed');
+step('a pinned taskbar icon follows the theme, and keeps it after the app is closed');
+fs.rmSync(chosen); fs.rmSync(other);
+
 /* ───────── installing again and uninstalling leave the two files alone ───────── */
 const before = [fs.readFileSync(dataFile, 'utf8'), fs.readFileSync(settingsFile, 'utf8')];
 const same = () => { assert.strictEqual(fs.readFileSync(dataFile, 'utf8'), before[0]); assert.strictEqual(fs.readFileSync(settingsFile, 'utf8'), before[1]); };
@@ -397,6 +502,8 @@ fs.copyFileSync(exe, lone);
 assert.strictEqual(spawnSync(path.join(installDir, 'uninstall.exe'), ['/S']).status, 0);
 await until('the program to be removed', () => !fs.existsSync(exe), 60000);
 same(); step('uninstalling keeps both files');
+for (const file of [...links, pinnedLink]) await until('the shortcut to be removed: ' + file, () => !fs.existsSync(file));
+step('uninstalling removes the shortcuts, also with a theme’s icon on them');
 
 app = await start(lone);
 await until('files next to the copy', () => fs.existsSync(path.join(portable, 'Task-Reminder-data.json')) && fs.existsSync(path.join(portable, 'Task-Reminder-settings.json')));
