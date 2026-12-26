@@ -62,6 +62,19 @@ async function tapFile(what, test) {
   sh(`input tap ${n.x} ${n.y}`);
 }
 
+/* Export through the phone's own save screen. The file is listed, still empty, before the app has written it: going
+   on at that moment (opening the browser, uninstalling) leaves it empty, so wait for the app's "Exported". */
+async function exportEverything(app) {
+  sh('rm -f /sdcard/Download/task-reminder-everything-*');
+  await app.run(`document.getElementById('toastMsg').textContent = ''`);
+  await app.click('#btnExportAll');
+  await tap('the Save button', n => n.text.toUpperCase() === 'SAVE', 40000);
+  await until('the app to say it has saved', async () => (await app.text('#toastMsg')) === 'Exported', 30000);
+  const name = await until('the saved file', () => sh('ls /sdcard/Download/').split('\n').find(f => f.startsWith('task-reminder-everything-')), 30000);
+  assert.strictEqual(JSON.parse(sh(`cat /sdcard/Download/${name}`)).data.tasks.length, data().tasks.length, 'the backup holds the tasks');
+  return name;
+}
+
 /* ── pictures for the log ── */
 fs.mkdirSync('shots', { recursive: true });
 function picture(name) {
@@ -256,9 +269,7 @@ step('phone settings shown, theme changes, the back button closes things first')
 
 /* export through Android's file screen, delete, import it back */
 await app.click('#btnSettings');
-await app.click('#btnExportAll');
-await tap('the Save button', n => n.text.toUpperCase() === 'SAVE', 40000);
-const exported = await until('the saved file', () => sh('ls /sdcard/Download/').split('\n').find(f => f.startsWith('task-reminder-everything-')), 30000);
+const exported = await exportEverything(app);
 const kept = data().tasks.length;
 await app.click('#sClose');
 await app.click('#lists button[aria-label="Delete"]');
@@ -333,10 +344,7 @@ step('a newer version is announced, with the steps to move to it');
 
 /* step 1: export */
 const tasksBefore = data().tasks.map(t => t.id).sort();
-sh('rm -f /sdcard/Download/task-reminder-everything-*');
-await app.click('#btnExportAll');
-await tap('the Save button', n => n.text.toUpperCase() === 'SAVE', 40000);
-const backup = await until('the backup', () => sh('ls /sdcard/Download/').split('\n').find(f => f.startsWith('task-reminder-everything-')), 30000);
+const backup = await exportEverything(app);
 
 /* step 2: the download page opens in the browser */
 adb('logcat', '-c');
